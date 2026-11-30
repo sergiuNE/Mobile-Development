@@ -26,7 +26,7 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Room-database: `AppDatabase` (singleton) met `CachedAddress`
 - [x] Room-entities `FavoriteStore` (K12) en `CachedReservation` (K10) toevoegen aan `AppDatabase` (`CachedReservation` 23/11, `FavoriteStore` 24/11)
 - [x] Retrofit voor Nominatim, met User-Agent, max. 1 aanvraag per seconde en cache in Room
-- [ ] Robuustheid: foutmeldingen, laadindicatoren, rotatie (G1, G2, G3)
+- [x] Robuustheid: foutmeldingen, laadindicatoren, rotatie (G1, G2, G3)
 - [x] Eigen naam, huisstijl, app-icoon en dark mode (G4), zonder paars
 - [ ] Demovideo en voorbereiding presentatie
 
@@ -144,3 +144,8 @@ Noteer na elk overleg met de docent wat af is en wat gepland is.
 - [x] Dark mode: tekst op schermen zonder `Scaffold` (zoals "Welcome back" bij inloggen) was zwart op een donkere achtergrond; de app staat nu in een `Surface`, zodat de tekstkleur uit het thema komt (G4)
 - [x] Afstands- en categoriefilter als aparte functie met unit tests (`BagFiltersTest`)
 - [x] Getest op een toestel: favoriet maken, tab Favorieten, pakketten van een favoriete winkel, verwijderen, lege lijst, rotatie, offline, login in dark mode
+
+*30/11*
+- [x] Ontdekken in landscape: titel en filters links (scrollbaar), pakkettenlijst rechts, zodat de pakketten zichtbaar blijven (G2)
+- [x] Robuustheid klantkant nagekeken: elke netwerkactie in een ViewModel vangt fouten op met een melding, alle schermen tonen een laadindicator, geen toestand die bij rotatie verloren gaat; Ontdekken, Bestellingen en Favorieten getest in landscape op een toestel (G1, G2, G3)
+- [x] Handelaarsschermen getest op een toestel: Mijn pakketten, Pakket aanpassen en Mijn winkel scrollen in landscape, het formulier houdt de ingevulde gegevens bij rotatie; zonder internet opent Pakket aanpassen zonder crash (G1, G2, G3)

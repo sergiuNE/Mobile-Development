@@ -13,7 +13,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
@@ -188,7 +192,27 @@ private fun PickOnMap(
 
 @Composable
 private fun BagsNearby(state: DiscoverUiState, viewModel: DiscoverViewModel, onBagClick: (String) -> Unit, modifier: Modifier) {
+    // Landscape (G2): header and filters on the left, list on the right, so bag cards stay visible
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        Row(modifier = modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BagsNearbyHeader(state, viewModel)
+            }
+            BagList(state, onRetry = viewModel::retryBags, onBagClick = onBagClick, modifier = Modifier.weight(1f).fillMaxHeight())
+        }
+        return
+    }
     Column(modifier = modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BagsNearbyHeader(state, viewModel)
+        BagList(state, onRetry = viewModel::retryBags, onBagClick = onBagClick, modifier = Modifier.fillMaxWidth().weight(1f))
+    }
+}
+
+@Composable
+private fun ColumnScope.BagsNearbyHeader(state: DiscoverUiState, viewModel: DiscoverViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = when {
@@ -216,8 +240,6 @@ private fun BagsNearby(state: DiscoverUiState, viewModel: DiscoverViewModel, onB
         }
         BagFilterChips(state, viewModel)
         if (state.isOffline) OfflineNote()
-        BagList(state, onRetry = viewModel::retryBags, onBagClick = onBagClick, modifier = Modifier.fillMaxWidth().weight(1f))
-    }
 }
 
 /** Filters (K6): max distance with a slider (feedback lector) and category chips. Tapping a selected chip turns it off. */
