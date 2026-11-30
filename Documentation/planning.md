@@ -170,3 +170,7 @@ Noteer na elk overleg met de docent wat af is en wat gepland is.
 - [x] Dark mode: tekst op schermen zonder `Scaffold` (zoals "Welcome back" bij inloggen) was zwart op een donkere achtergrond; de app staat nu in een `Surface`, zodat de tekstkleur uit het thema komt (G4)
 - [x] Afstands- en categoriefilter als aparte functie met unit tests (`BagFiltersTest`)
 - [x] Getest op een toestel: favoriet maken, tab Favorieten, pakketten van een favoriete winkel, verwijderen, lege lijst, rotatie, offline, login in dark mode
+
+*30/11*
+- [x] Robuustheid klantkant nagekeken: elke netwerkactie in een ViewModel vangt fouten op met een melding, alle schermen tonen een laadindicator, geen toestand die bij rotatie verloren gaat; Ontdekken, Bestellingen en Favorieten getest in landscape op een toestel (G1, G2, G3)
+- [x] Handelaarsschermen getest op een toestel: Mijn pakketten, Pakket aanpassen en Mijn winkel scrollen in landscape, het formulier houdt de ingevulde gegevens bij rotatie; zonder internet opent Pakket aanpassen zonder crash (G1, G2, G3)
