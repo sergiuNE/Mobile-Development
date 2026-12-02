@@ -68,7 +68,20 @@ data class BagListItem(
     val quantityLeft: Int,
     val distanceInKm: Double,
     val photo: ImageBitmap?,
+    /** Unformatted values, for sorting. */
+    val priceValue: Double,
+    val pickupStartMillis: Long,
 )
+
+/** Extra: order of the Discover list. Distance is the default (K3). */
+enum class BagSort { DISTANCE, PRICE, PICKUP_TIME }
+
+/** Sorting is stable: bags with the same price or pickup time stay ordered by distance. */
+internal fun List<BagListItem>.sortedFor(sort: BagSort): List<BagListItem> = when (sort) {
+    BagSort.DISTANCE -> sortedBy { it.distanceInKm }
+    BagSort.PRICE -> sortedBy { it.priceValue }
+    BagSort.PICKUP_TIME -> sortedBy { it.pickupStartMillis }
+}
 
 enum class LocationStep {
     /** Explain why we need the location, before asking for the permission. */
@@ -101,6 +114,9 @@ data class DiscoverUiState(
     val isOffline: Boolean = false,
     val maxDistanceKm: Int? = null,
     val category: StoreCategory? = null,
+    /** Search on bag title and store name. */
+    val query: String = "",
+    val sort: BagSort = BagSort.DISTANCE,
     /** Marker tapped on the map: shows its name and a "View" button. */
     val selectedStoreId: String? = null,
     /** "View" tapped: shows the bags of this store. */
@@ -111,15 +127,30 @@ data class DiscoverUiState(
     val viewedStore: StoreOnMap? get() = stores.find { it.id == viewedStoreId }
 }
 
-private data class BagFilters(val location: Coordinates?, val maxDistanceKm: Int?, val category: StoreCategory?)
+private data class BagFilters(
+    val location: Coordinates?,
+    val maxDistanceKm: Int?,
+    val category: StoreCategory?,
+    val query: String,
+    val sort: BagSort,
+)
 
-/** K5, K6: the bags of stores in [category] and within [maxDistanceKm]. Null means no filter. */
+/**
+ * K5, K6: the bags of stores in [category] and within [maxDistanceKm]. Null means no filter.
+ * Extra: [query] must appear in the title or the store name, ignoring case. Blank means no search.
+ */
 internal fun List<BagListItem>.inFilters(
     categories: Map<String, StoreCategory>,
     category: StoreCategory?,
     maxDistanceKm: Int?,
-): List<BagListItem> = filter { bag ->
-    (category == null || categories[bag.storeId] == category) && (maxDistanceKm == null || bag.distanceInKm <= maxDistanceKm)
+    query: String = "",
+): List<BagListItem> {
+    val search = query.trim()
+    return filter { bag ->
+        (category == null || categories[bag.storeId] == category) &&
+            (maxDistanceKm == null || bag.distanceInKm <= maxDistanceKm) &&
+            (search.isEmpty() || bag.title.contains(search, ignoreCase = true) || bag.storeName.contains(search, ignoreCase = true))
+    }
 }
 
 private data class BagsUpdate(
@@ -165,6 +196,10 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
     fun onCategoryFilter(category: StoreCategory) =
         _uiState.update { it.copy(category = if (it.category == category) null else category) }
 
+    fun onQueryChange(query: String) = _uiState.update { it.copy(query = query) }
+
+    fun onSortChange(sort: BagSort) = _uiState.update { it.copy(sort = sort) }
+
     fun onStoreSelected(storeId: String) = _uiState.update { it.copy(selectedStoreId = storeId) }
 
     fun onMapClick() = _uiState.update { it.copy(selectedStoreId = null) }
@@ -179,7 +214,7 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
      */
     private fun observeBags() {
         _uiState.update { it.copy(isLoadingBags = true, bagsError = null) }
-        val filters = _uiState.map { BagFilters(it.location, it.maxDistanceKm, it.category) }.distinctUntilChanged()
+        val filters = _uiState.map { BagFilters(it.location, it.maxDistanceKm, it.category, it.query, it.sort) }.distinctUntilChanged()
         bagsJob?.cancel()
         bagsJob = viewModelScope.launch {
             combine(bagRepository.activeBags(), storeRepository.categoriesByStore(), filters, clock()) { result, categories, filters, now ->
@@ -189,7 +224,7 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
                 } else {
                     availableBagsByDistance(result.bags, location.latitude, location.longitude, now).map { it.toListItem() }
                 }
-                val bags = allBags.inFilters(categories, filters.category, filters.maxDistanceKm)
+                val bags = allBags.inFilters(categories, filters.category, filters.maxDistanceKm, filters.query).sortedFor(filters.sort)
                 BagsUpdate(allBags, bags, bags.toStores(), result.isFromCache)
             }
                 // Sorting and decoding photos is too heavy for the main thread
@@ -244,6 +279,8 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
         quantityLeft = bag.quantityLeft,
         distanceInKm = distanceInMeters / 1000,
         photo = photoOf(bag),
+        priceValue = bag.price,
+        pickupStartMillis = bag.pickupStart,
     )
 
     private fun photoOf(bag: Bag): ImageBitmap? {
