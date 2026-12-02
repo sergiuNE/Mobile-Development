@@ -26,7 +26,7 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Pakketdetail, reserveren, ophaalcode (K7, K8, K9)
 - [x] Bestellingen offline via Room, annuleren (K10, K11)
 - [x] Favorieten in Room (K12)
-- [ ] Extra: bespaard bedrag in Bestellingen (som van `originalValue - price` over de opgehaalde reservaties)
+- [x] Extra: bespaard bedrag in Bestellingen (som van `originalValue - price` over de opgehaalde reservaties)
 - [ ] Extra: knop "Directions" op het pakketdetail die een `geo:`-intent opent in een kaartapp
 - [ ] Extra: lokale herinnering ± 30 min voor `pickupStart` van een actieve reservatie (permissie `POST_NOTIFICATIONS`)
 
@@ -181,3 +181,9 @@ Noteer na elk overleg met de docent wat af is en wat gepland is.
 *30/11*
 - [x] Robuustheid klantkant nagekeken: elke netwerkactie in een ViewModel vangt fouten op met een melding, alle schermen tonen een laadindicator, geen toestand die bij rotatie verloren gaat; Ontdekken, Bestellingen en Favorieten getest in landscape op een toestel (G1, G2, G3)
 - [x] Handelaarsschermen getest op een toestel: Mijn pakketten, Pakket aanpassen en Mijn winkel scrollen in landscape, het formulier houdt de ingevulde gegevens bij rotatie; zonder internet opent Pakket aanpassen zonder crash (G1, G2, G3)
+
+*2/12*
+- [x] Extra: bespaard bedrag bovenaan Bestellingen ("You saved €X so far"): som van `(originalValue - price) × quantity` over de opgehaalde reservaties, enkel zichtbaar als het bedrag groter is dan 0
+- [x] Een reservatie bewaart nu ook `price` en `originalValue` uit het pakket; oudere reservaties zonder die velden tellen als 0
+- [x] Room: `AppDatabase` versie 4 (`CachedReservation` met `price` en `originalValue`); de cache wordt opnieuw opgebouwd uit Firestore
+- [x] Unit tests voor het bespaard bedrag (4 nieuwe tests)
