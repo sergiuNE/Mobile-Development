@@ -37,6 +37,7 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Retrofit voor Nominatim, met User-Agent, max. 1 aanvraag per seconde en cache in Room
 - [x] Eigen naam, huisstijl, app-icoon en dark mode (G4), zonder paars
 - [ ] Extra: QR-code voor de ophaalcode (klant toont, handelaar scant); nieuwe dependencies samen goedgekeurd op 2/12: ZXing `core` om de QR-code te maken en Google Code Scanner (`play-services-code-scanner`) om te scannen, zonder camerapermissie
+- [ ] Extra: profielscherm voor klant en handelaar: naam, e-mail en rol bekijken, naam aanpassen (`users/{uid}`), wachtwoord wijzigen via de reset-mail (A4), voorkeuren (thema systeem/licht/donker, standaard afstandsfilter) en uitloggen. Een profielknop vervangt de uitlogknop in de titelbalk; uitloggen gebeurt op het profielscherm
 
 ## Fasen
 
