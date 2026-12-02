@@ -26,6 +26,9 @@ data class CachedReservation(
     val pickupEnd: Long,
     val status: String,
     val createdAt: Long,
+    /** Per bag, copied from the bag when reserving. 0.0 for old reservations that do not have them. */
+    val price: Double = 0.0,
+    val originalValue: Double = 0.0,
 )
 
 @Dao

@@ -100,6 +100,43 @@ class ReservationTest {
         assertEquals(Pair(emptyList<CachedReservation>(), emptyList<CachedReservation>()), splitActiveAndPast(emptyList(), now = 0))
     }
 
+    private fun paidOrder(status: String, quantity: Int, price: Double, originalValue: Double) =
+        order("a", status).copy(quantity = quantity, price = price, originalValue = originalValue)
+
+    @Test
+    fun moneySavedCountsOnlyCollectedOrders() {
+        val orders = listOf(
+            paidOrder("collected", 1, price = 4.0, originalValue = 12.0),
+            paidOrder("reserved", 1, price = 4.0, originalValue = 12.0),
+            paidOrder("cancelled", 1, price = 4.0, originalValue = 12.0),
+        )
+        assertEquals(8.0, moneySaved(orders), 0.001)
+    }
+
+    @Test
+    fun moneySavedMultipliesByQuantity() {
+        val orders = listOf(
+            paidOrder("collected", 3, price = 4.0, originalValue = 12.0),
+            paidOrder("collected", 2, price = 5.0, originalValue = 10.0),
+        )
+        assertEquals(34.0, moneySaved(orders), 0.001)
+    }
+
+    @Test
+    fun moneySavedOfNoOrdersIsZero() {
+        assertEquals(0.0, moneySaved(emptyList()), 0.001)
+    }
+
+    @Test
+    fun moneySavedIgnoresMissingValuesAndNeverGoesNegative() {
+        val orders = listOf(
+            paidOrder("collected", 2, price = 0.0, originalValue = 0.0),
+            paidOrder("collected", 1, price = 9.0, originalValue = 0.0),
+            paidOrder("collected", 1, price = 5.0, originalValue = 8.0),
+        )
+        assertEquals(3.0, moneySaved(orders), 0.001)
+    }
+
     @Test
     fun statusMapsToFirestoreValue() {
         ReservationStatus.entries.forEach { assertEquals(it, ReservationStatus.fromValue(it.value)) }

@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 // Everything in here is a cache, except FavoriteStore (K12). The destructive fallback also wipes the favorites
 // on a schema change, which is acceptable during development.
-@Database(entities = [CachedAddress::class, CachedReservation::class, FavoriteStore::class], version = 3, exportSchema = false)
+@Database(entities = [CachedAddress::class, CachedReservation::class, FavoriteStore::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cachedAddressDao(): CachedAddressDao
     abstract fun cachedReservationDao(): CachedReservationDao
