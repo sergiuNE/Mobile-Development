@@ -16,6 +16,9 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Robuustheid: foutmeldingen, laadindicatoren, rotatie (G1, G2, G3)
 - [x] Performance testing
 - [ ] Demovideo en voorbereiding presentatie
+- [ ] Extra: statistieken voor de handelaar (pakketten verkocht en opgehaald deze week, omzet), gelezen uit `reservations`
+- [ ] Extra: zoeken in Ontdekken op titel en winkelnaam
+- [ ] Extra: sorteren op afstand, prijs of ophaalvenster
 
 **Laurens:** klant
 - [x] Locatiepermissie en gekozen locatie, "Bags near {city}" (Engelse versie van "Pakketten in de buurt van {gemeente}") (K1, K2)
@@ -23,6 +26,9 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Pakketdetail, reserveren, ophaalcode (K7, K8, K9)
 - [x] Bestellingen offline via Room, annuleren (K10, K11)
 - [x] Favorieten in Room (K12)
+- [ ] Extra: bespaard bedrag in Bestellingen (som van `originalValue - price` over de opgehaalde reservaties)
+- [ ] Extra: knop "Directions" op het pakketdetail die een `geo:`-intent opent in een kaartapp
+- [ ] Extra: lokale herinnering ± 30 min voor `pickupStart` van een actieve reservatie (permissie `POST_NOTIFICATIONS`)
 
 **Samen:**
 - [x] Projectopzet: Compose, Navigation, MVVM-structuur
@@ -30,6 +36,7 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Room-entities `FavoriteStore` (K12) en `CachedReservation` (K10) toevoegen aan `AppDatabase` (`CachedReservation` 23/11, `FavoriteStore` 24/11)
 - [x] Retrofit voor Nominatim, met User-Agent, max. 1 aanvraag per seconde en cache in Room
 - [x] Eigen naam, huisstijl, app-icoon en dark mode (G4), zonder paars
+- [ ] Extra: QR-code voor de ophaalcode (klant toont, handelaar scant); nieuwe dependencies samen goedgekeurd op 2/12: ZXing `core` om de QR-code te maken en Google Code Scanner (`play-services-code-scanner`) om te scannen, zonder camerapermissie
 
 ## Fasen
 
