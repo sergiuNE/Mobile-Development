@@ -19,6 +19,13 @@
     <string name="discover_error_city">Your town could not be looked up.</string>
     <string name="discover_no_bags">No bags available right now. Check back later.</string>
     <string name="discover_no_bags_filtered">No bags match your filters. Try another distance or category.</string>
+    <string name="discover_no_bags_search">No bags match your search. Try another word or clear the search.</string>
+    <string name="discover_search_hint">Search bags or stores</string>
+    <string name="discover_search_clear">Clear search</string>
+    <string name="discover_sort_label">Sort by</string>
+    <string name="discover_sort_distance">Distance</string>
+    <string name="discover_sort_price">Price</string>
+    <string name="discover_sort_pickup_time">Pickup time</string>
     <string name="discover_filter_distance">Within %1$d km</string>
     <string name="discover_filter_any_distance">Any distance</string>
 
@@ -170,7 +177,10 @@
     <string name="bags_now_online">The bag is online again.</string>
     <string name="bags_now_offline">The bag is offline: customers no longer see it.</string>
     <string name="bags_check_code">Check pickup code</string>
-    <string name="bags_code_hint">Enter the 6-character code the customer shows you.</string>
+    <string name="bags_code_hint">Scan the QR code the customer shows you, or enter the 6-character code.</string>
+    <string name="bags_scan_qr">Scan QR code</string>
+    <string name="bags_scan_unavailable">The scanner is not available on this device. Enter the code instead.</string>
+    <string name="pickup_qr_description">QR code for pickup code %1$s</string>
     <string name="bags_code_label">Pickup code</string>
     <string name="bags_code_check">Check</string>
     <string name="bags_code_not_found">No open reservation with this code. Check the code with the customer.</string>
@@ -181,6 +191,10 @@
     <string name="bags_code_no_longer_open">This reservation was cancelled or collected in the meantime.</string>
     <string name="bags_mark_collected">Mark as collected</string>
     <string name="bags_collected">The reservation is marked as collected.</string>
+    <string name="bags_stats_title">This week</string>
+    <string name="bags_stats_sold">Sold</string>
+    <string name="bags_stats_collected">Collected</string>
+    <string name="bags_stats_revenue">Revenue</string>
 
     <string name="bag_form_title_new">Offer a surprise bag</string>
     <string name="bag_form_title_edit">Edit bag</string>

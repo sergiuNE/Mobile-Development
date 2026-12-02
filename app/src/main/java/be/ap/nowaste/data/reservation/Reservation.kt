@@ -2,6 +2,10 @@ package be.ap.nowaste.data.reservation
 
 import be.ap.nowaste.data.local.CachedReservation
 import java.security.SecureRandom
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 import java.util.Random
 
 const val PICKUP_CODE_LENGTH = 6
@@ -34,7 +38,25 @@ data class Reservation(
     val pickupCode: String,
     val status: ReservationStatus,
     val createdAt: Long,
+    /** Price per bag, copied from the bag when reserving. Older reservations without it count as 0. */
+    val price: Double = 0.0,
 )
+
+/** Merchant stats: bags sold (not cancelled), bags collected and the revenue of the collected bags. */
+data class SalesStats(val sold: Int, val collected: Int, val revenue: Double)
+
+/** Stats over the reservations created since [since] (epoch milliseconds). */
+fun salesStats(reservations: List<Reservation>, since: Long): SalesStats {
+    val sold = reservations.filter { it.createdAt >= since && it.status != ReservationStatus.CANCELLED }
+    val collected = sold.filter { it.status == ReservationStatus.COLLECTED }
+    return SalesStats(sold.sumOf { it.quantity }, collected.sumOf { it.quantity }, collected.sumOf { it.price * it.quantity })
+}
+
+/** Monday 00:00 of the week of [now], in [zone]. */
+fun startOfWeek(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+    Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        .atStartOfDay(zone).toInstant().toEpochMilli()
 
 /** Reserved bags per bag id (H5). Cancelled reservations gave their bags back, so they do not count. */
 fun reservedQuantityByBag(reservations: List<Reservation>): Map<String, Int> =

@@ -39,11 +39,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -55,7 +57,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 /** "My bags" (H5): own bags with their reservations in realtime, pickup code check (H6), edit and offline (H7). */
 @Composable
@@ -126,6 +134,7 @@ private fun BagsList(state: MyBagsUiState, viewModel: MyBagsViewModel, onEditBag
         // Room at the bottom, so the button never covers the last bag
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
     ) {
+        item { WeekStatsCard(state, Modifier.widthIn(max = 600.dp).fillMaxWidth()) }
         item {
             OutlinedButton(onClick = viewModel::openCodeDialog, modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
                 Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -151,6 +160,29 @@ private fun BagsList(state: MyBagsUiState, viewModel: MyBagsViewModel, onEditBag
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
             )
         }
+    }
+}
+
+/** Extra: bags sold and collected this week and the revenue, read from the reservations. */
+@Composable
+private fun WeekStatsCard(state: MyBagsUiState, modifier: Modifier) {
+    Card(modifier = modifier) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.bags_stats_title), style = MaterialTheme.typography.titleSmall)
+            Row {
+                StatValue(state.weekStats.sold.toString(), R.string.bags_stats_sold, Modifier.weight(1f))
+                StatValue(state.weekStats.collected.toString(), R.string.bags_stats_collected, Modifier.weight(1f))
+                StatValue(state.weekRevenue, R.string.bags_stats_revenue, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatValue(value: String, @StringRes label: Int, modifier: Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -241,12 +273,36 @@ internal fun BagThumbnail(photo: ImageBitmap?, modifier: Modifier = Modifier) {
 @Composable
 private fun PickupCodeDialog(state: MyBagsUiState, viewModel: MyBagsViewModel) {
     val found = state.foundReservation
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Google Code Scanner shows its own camera screen, so the app needs no camera permission
+    val scanner = remember(context) {
+        GmsBarcodeScanning.getClient(
+            context,
+            GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
+        )
+    }
+    val scan: () -> Unit = {
+        scope.launch {
+            try {
+                viewModel.onCodeScanned(scanner.startScan().await().rawValue.orEmpty())
+            } catch (e: CancellationException) {
+                // Also when the merchant closes the scanner: nothing to do
+                throw e
+            } catch (e: Exception) {
+                viewModel.onScanFailed()
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = viewModel::closeCodeDialog,
         title = { Text(stringResource(R.string.bags_check_code)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.bags_code_hint), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = scan, enabled = !state.isMarkingCollected, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.bags_scan_qr))
+                }
                 OutlinedTextField(
                     value = state.code,
                     onValueChange = viewModel::onCodeChange,
