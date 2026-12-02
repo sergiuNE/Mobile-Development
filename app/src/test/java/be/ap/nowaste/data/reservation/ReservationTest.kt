@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Random
 
 class ReservationTest {
@@ -135,6 +137,33 @@ class ReservationTest {
             paidOrder("collected", 1, price = 5.0, originalValue = 8.0),
         )
         assertEquals(3.0, moneySaved(orders), 0.001)
+    }
+
+    private fun sale(status: ReservationStatus, quantity: Int, price: Double, createdAt: Long) =
+        Reservation("r", "bag", "store", "customer", quantity, "AB12CD", status, createdAt, price)
+
+    @Test
+    fun salesStatsCountSoldCollectedAndRevenueSince() {
+        val list = listOf(
+            sale(ReservationStatus.RESERVED, 2, price = 4.0, createdAt = 1_000),
+            sale(ReservationStatus.COLLECTED, 3, price = 5.0, createdAt = 1_000),
+            sale(ReservationStatus.CANCELLED, 4, price = 5.0, createdAt = 1_000),
+            // Last week: not counted
+            sale(ReservationStatus.COLLECTED, 1, price = 9.0, createdAt = 999),
+        )
+        assertEquals(SalesStats(sold = 5, collected = 3, revenue = 15.0), salesStats(list, since = 1_000))
+        assertEquals(SalesStats(0, 0, 0.0), salesStats(emptyList(), since = 0))
+    }
+
+    @Test
+    fun weekStartsOnMondayAtMidnight() {
+        val zone = ZoneId.of("Europe/Brussels")
+        val monday = LocalDateTime.of(2026, 11, 30, 0, 0).atZone(zone).toInstant().toEpochMilli()
+        val wednesday = LocalDateTime.of(2026, 12, 2, 15, 30).atZone(zone).toInstant().toEpochMilli()
+        val sunday = LocalDateTime.of(2026, 12, 6, 23, 59).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(monday, startOfWeek(wednesday, zone))
+        assertEquals(monday, startOfWeek(sunday, zone))
+        assertEquals(monday, startOfWeek(monday, zone))
     }
 
     @Test

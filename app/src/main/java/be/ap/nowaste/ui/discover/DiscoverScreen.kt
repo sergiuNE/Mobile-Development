@@ -29,17 +29,23 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,10 +58,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +76,7 @@ import be.ap.nowaste.data.store.StoreCategory
 import be.ap.nowaste.ui.auth.FormMessage
 import be.ap.nowaste.ui.map.PinPickerMap
 import be.ap.nowaste.ui.merchant.labelRes
+import kotlinx.coroutines.Dispatchers
 import kotlin.math.roundToInt
 
 private val LOCATION_PERMISSIONS = arrayOf(
@@ -90,7 +99,8 @@ internal fun LocationGate(
     modifier: Modifier,
     content: @Composable (DiscoverUiState) -> Unit,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Main.immediate: text field updates arrive in the same frame, so fast typing in the search loses no characters
+    val state by viewModel.uiState.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val activity = LocalActivity.current
     val context = LocalContext.current
 
@@ -247,6 +257,8 @@ private fun BagsNearby(state: DiscoverUiState, viewModel: DiscoverViewModel, onB
             }
         }
         item { BagFilterChips(state, viewModel) }
+        // Only on the list: the order means nothing on the map
+        item { SortChips(state.sort, viewModel::onSortChange) }
         if (state.isOffline) item { OfflineNote() }
         bagItems(state, onRetry = viewModel::retryBags, onBagClick = onBagClick)
     }
@@ -256,9 +268,33 @@ private fun BagsNearby(state: DiscoverUiState, viewModel: DiscoverViewModel, onB
 @Composable
 internal fun BagFilterChips(state: DiscoverUiState, viewModel: DiscoverViewModel, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
+        SearchField(state.query, viewModel::onQueryChange)
         DistanceSlider(state.maxDistanceKm, viewModel::onDistanceFilter)
         CategoryChips(state, viewModel)
     }
+}
+
+/** Extra: search on bag title and store name. */
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onChange,
+        placeholder = { Text(stringResource(R.string.discover_search_hint)) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = if (query.isEmpty()) null else {
+            {
+                IconButton(onClick = { onChange("") }) {
+                    Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.discover_search_clear))
+                }
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -299,6 +335,32 @@ private fun CategoryChips(state: DiscoverUiState, viewModel: DiscoverViewModel) 
     }
 }
 
+/** Extra: sort the list on distance, price or pickup time. */
+@Composable
+private fun SortChips(sort: BagSort, onChange: (BagSort) -> Unit) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.discover_sort_label), style = MaterialTheme.typography.labelLarge)
+        BagSort.entries.forEach { option ->
+            FilterChip(
+                selected = sort == option,
+                onClick = { onChange(option) },
+                label = { Text(stringResource(option.labelRes())) },
+            )
+        }
+    }
+}
+
+@StringRes
+private fun BagSort.labelRes(): Int = when (this) {
+    BagSort.DISTANCE -> R.string.discover_sort_distance
+    BagSort.PRICE -> R.string.discover_sort_price
+    BagSort.PICKUP_TIME -> R.string.discover_sort_pickup_time
+}
+
 @Composable
 internal fun OfflineNote(modifier: Modifier = Modifier) {
     Text(
@@ -333,8 +395,11 @@ private fun LazyListScope.bagItems(state: DiscoverUiState, onRetry: () -> Unit, 
 }
 
 @StringRes
-internal fun DiscoverUiState.noBagsMessage(): Int =
-    if (hasFilters) R.string.discover_no_bags_filtered else R.string.discover_no_bags
+internal fun DiscoverUiState.noBagsMessage(): Int = when {
+    query.isNotBlank() -> R.string.discover_no_bags_search
+    hasFilters -> R.string.discover_no_bags_filtered
+    else -> R.string.discover_no_bags
+}
 
 @Composable
 internal fun BagCard(bag: BagListItem, onClick: () -> Unit) {

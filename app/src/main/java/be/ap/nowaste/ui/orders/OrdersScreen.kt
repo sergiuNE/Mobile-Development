@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
 import be.ap.nowaste.data.reservation.ReservationStatus
+import be.ap.nowaste.ui.PickupQrCode
 import be.ap.nowaste.ui.auth.FormMessage
 
 /** K10: active and past reservations, read from Room only. K11: cancel until the pickup window starts. */
@@ -140,6 +141,7 @@ private fun OrderCard(order: OrderItem, cancellingId: String?, onCancelClick: (S
                     letterSpacing = 4.sp,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                PickupQrCode(order.pickupCode, Modifier.size(140.dp))
             }
             if (order.canCancel) {
                 Button(

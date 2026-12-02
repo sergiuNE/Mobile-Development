@@ -16,6 +16,7 @@ Het project is een eigen versie van een app voor verrassingspakketten met voedse
 | Lokale opslag     | Room                                                                                                |
 | Kaart             | OSMDroid, vertrekkend van `OSM_starter`                                                             |
 | Reverse geocoding | Nominatim `/reverse` via Retrofit                                                                   |
+| QR-code           | ZXing `core` maakt de QR-code, Google Code Scanner scant hem (zonder camerapermissie)               |
 
 ## Commando's
 

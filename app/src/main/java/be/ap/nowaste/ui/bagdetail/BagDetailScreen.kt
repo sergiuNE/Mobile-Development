@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
+import be.ap.nowaste.ui.PickupQrCode
 import be.ap.nowaste.ui.auth.FormMessage
 import be.ap.nowaste.ui.map.StoreLocationMap
 
@@ -210,6 +211,7 @@ private fun Reserved(pickupCode: String, bag: BagDetailItem, quantity: Int, onDo
                         fontSize = 36.sp,
                         letterSpacing = 6.sp,
                     )
+                    PickupQrCode(pickupCode, Modifier.padding(top = 12.dp).size(180.dp))
                 }
             }
             Text(

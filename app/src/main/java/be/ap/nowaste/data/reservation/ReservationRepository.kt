@@ -172,6 +172,7 @@ class ReservationRepository(
             pickupCode = getString("pickupCode").orEmpty(),
             status = status,
             createdAt = getTimestamp("createdAt")?.toDate()?.time ?: 0,
+            price = getDouble("price") ?: 0.0,
         )
     }
 }

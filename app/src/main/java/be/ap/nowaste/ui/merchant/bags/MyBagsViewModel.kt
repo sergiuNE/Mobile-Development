@@ -14,8 +14,11 @@ import be.ap.nowaste.data.isOnline
 import be.ap.nowaste.data.reservation.Reservation
 import be.ap.nowaste.data.reservation.ReservationNotOpenException
 import be.ap.nowaste.data.reservation.ReservationRepository
+import be.ap.nowaste.data.reservation.SalesStats
 import be.ap.nowaste.data.reservation.findOpenReservation
 import be.ap.nowaste.data.reservation.reservedQuantityByBag
+import be.ap.nowaste.data.reservation.salesStats
+import be.ap.nowaste.data.reservation.startOfWeek
 import be.ap.nowaste.data.store.StoreRepository
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -74,6 +77,16 @@ data class MyBagsUiState(
     @StringRes val codeError: Int? = null,
     val foundReservation: FoundReservation? = null,
     val isMarkingCollected: Boolean = false,
+    /** Sold, collected and revenue since Monday, read from the reservations of this store. */
+    val weekStats: SalesStats = SalesStats(sold = 0, collected = 0, revenue = 0.0),
+    val weekRevenue: String = "",
+)
+
+private data class StoreSnapshot(
+    val items: List<MerchantBagItem>,
+    val reservations: List<Reservation>,
+    val bagTitles: Map<String, String>,
+    val weekStats: SalesStats,
 )
 
 class MyBagsViewModel(application: Application) : AndroidViewModel(application) {
@@ -120,16 +133,29 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
             combine(bagRepository.storeBags(store.id), reservationRepository.storeReservations(store.id)) { bags, reservations ->
                 val reserved = reservedQuantityByBag(reservations)
                 val now = System.currentTimeMillis()
-                Triple(bags.map { it.toItem(reserved[it.id] ?: 0, now) }, reservations, bags.associate { it.id to it.title })
+                StoreSnapshot(
+                    items = bags.map { it.toItem(reserved[it.id] ?: 0, now) },
+                    reservations = reservations,
+                    bagTitles = bags.associate { it.id to it.title },
+                    weekStats = salesStats(reservations, since = startOfWeek(now)),
+                )
             }
                 // Decoding photos is too heavy for the main thread
                 .flowOn(Dispatchers.Default)
                 .catch { e -> _uiState.update { it.copy(isLoading = false, loadError = e.toMessage()) } }
-                .collect { (items, newReservations, titles) ->
+                .collect { snapshot ->
                     // Set on the main thread, where checkCode reads them
-                    reservations = newReservations
-                    bagTitles = titles
-                    _uiState.update { it.copy(isLoading = false, hasStore = true, bags = items) }
+                    reservations = snapshot.reservations
+                    bagTitles = snapshot.bagTitles
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            hasStore = true,
+                            bags = snapshot.items,
+                            weekStats = snapshot.weekStats,
+                            weekRevenue = priceFormat.format(snapshot.weekStats.revenue),
+                        )
+                    }
                 }
         }
     }
@@ -181,6 +207,15 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
+
+    /** Extra: the code from the customer's QR code, checked at once. */
+    fun onCodeScanned(code: String) {
+        onCodeChange(code)
+        checkCode()
+    }
+
+    /** The scanner is not on this device (no Google Play services) or could not start: typing still works. */
+    fun onScanFailed() = _uiState.update { it.copy(codeError = R.string.bags_scan_unavailable) }
 
     fun markCollected() {
         val reservation = _uiState.value.foundReservation ?: return
