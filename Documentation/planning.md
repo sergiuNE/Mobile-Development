@@ -16,9 +16,9 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Robuustheid: foutmeldingen, laadindicatoren, rotatie (G1, G2, G3)
 - [x] Performance testing
 - [ ] Demovideo en voorbereiding presentatie
-- [ ] Extra: statistieken voor de handelaar (pakketten verkocht en opgehaald deze week, omzet), gelezen uit `reservations`
-- [ ] Extra: zoeken in Ontdekken op titel en winkelnaam
-- [ ] Extra: sorteren op afstand, prijs of ophaalvenster
+- [x] Extra: statistieken voor de handelaar (pakketten verkocht en opgehaald deze week, omzet), gelezen uit `reservations`
+- [x] Extra: zoeken in Ontdekken op titel en winkelnaam
+- [x] Extra: sorteren op afstand, prijs of ophaalvenster
 
 **Laurens:** klant
 - [x] Locatiepermissie en gekozen locatie, "Bags near {city}" (Engelse versie van "Pakketten in de buurt van {gemeente}") (K1, K2)
@@ -36,7 +36,7 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Room-entities `FavoriteStore` (K12) en `CachedReservation` (K10) toevoegen aan `AppDatabase` (`CachedReservation` 23/11, `FavoriteStore` 24/11)
 - [x] Retrofit voor Nominatim, met User-Agent, max. 1 aanvraag per seconde en cache in Room
 - [x] Eigen naam, huisstijl, app-icoon en dark mode (G4), zonder paars
-- [ ] Extra: QR-code voor de ophaalcode (klant toont, handelaar scant); nieuwe dependencies samen goedgekeurd op 2/12: ZXing `core` om de QR-code te maken en Google Code Scanner (`play-services-code-scanner`) om te scannen, zonder camerapermissie
+- [x] Extra: QR-code voor de ophaalcode (klant toont, handelaar scant); nieuwe dependencies samen goedgekeurd op 2/12: ZXing `core` om de QR-code te maken en Google Code Scanner (`play-services-code-scanner`) om te scannen, zonder camerapermissie
 - [ ] Extra: profielscherm voor klant en handelaar: naam, e-mail en rol bekijken, naam aanpassen (`users/{uid}`), wachtwoord wijzigen via de reset-mail (A4), voorkeuren (thema systeem/licht/donker, standaard afstandsfilter) en uitloggen. Een profielknop vervangt de uitlogknop in de titelbalk; uitloggen gebeurt op het profielscherm
 
 ## Fasen
@@ -130,6 +130,16 @@ Noteer na elk overleg met de docent wat af is en wat gepland is.
   - kaart verslepen: 282 frames, 6,7 % janky, 90e percentiel 20 ms
   - geheugen: ± 141 MB PSS met lijst en kaart geladen
   - unit test `BagPerformanceTest`: 10 000 pakketten filteren en sorteren op afstand blijft onder 200 ms (1 nieuwe test, 43 in totaal)
+
+*2/12*
+- [x] Extra: statistieken bovenaan "My bags": pakketten verkocht en opgehaald deze week en de omzet, realtime uit de reservaties van de winkel (zelfde `snapshots()` als H5, geen extra query). Deze week = vanaf maandag 00:00; verkocht = niet geannuleerd, omzet = `price × quantity` van de opgehaalde reservaties
+- [x] `Reservation` leest ook `price`; oudere reservaties zonder prijs tellen als 0
+- [x] Extra: zoekveld in Ontdekken en op de kaart: zoekt op titel en winkelnaam, hoofdletters en spaties rond de zoekterm maken niet uit; werkt samen met de afstands- en categoriefilter en heeft een eigen melding als er niets gevonden wordt
+- [x] Extra: sorteren in Ontdekken op afstand (standaard), prijs of ophaaluur. Bij gelijke prijs of ophaaluur blijft de volgorde op afstand. Favorieten blijft ongewijzigd
+- [x] Zoekterm en sortering zitten in de ViewModel en overleven rotatie (G2)
+- [x] Extra: QR-code voor de ophaalcode. De klant ziet de QR-code onder de code na het reserveren en bij actieve bestellingen; altijd zwart op wit, ook in dark mode, en gemaakt op `Dispatchers.Default`. De handelaar tikt op "Scan QR code" in "Check pickup code": de code wordt ingevuld en meteen gecontroleerd (H6). Zonder scanner (geen Google Play services) volgt een melding en blijft typen mogelijk
+- [x] Nieuwe dependencies (samen goedgekeurd op 2/12): ZXing `core` 3.5.4 om de QR-code te maken, Google Code Scanner (`play-services-code-scanner` 16.1.0) om te scannen. Geen camerapermissie nodig: de scanner toont zijn eigen camerascherm
+- [x] Unit tests voor statistieken, begin van de week, zoeken, sorteren en de QR-code (9 nieuwe tests, 56 in totaal); `./gradlew test lint assembleDebug` slaagt
 
 **Laurens**
 - [x] Android-project opgezet: Kotlin, Jetpack Compose, type-safe Navigation Compose, package `be.ap.nowaste`
