@@ -56,6 +56,11 @@ fun CachedReservation.isActive(now: Long): Boolean =
 fun splitActiveAndPast(orders: List<CachedReservation>, now: Long): Pair<List<CachedReservation>, List<CachedReservation>> =
     orders.partition { it.isActive(now) }
 
+/** Money saved: (originalValue - price) * quantity over the collected orders. Never negative per order, so missing values (0.0) add nothing. */
+fun moneySaved(orders: List<CachedReservation>): Double =
+    orders.filter { ReservationStatus.fromValue(it.status) == ReservationStatus.COLLECTED }
+        .sumOf { maxOf(it.originalValue - it.price, 0.0) * it.quantity }
+
 /** Pickup codes are shown in capitals, but the merchant may type them in lowercase or with spaces. */
 fun normalizePickupCode(code: String): String = code.filterNot { it.isWhitespace() }.uppercase()
 

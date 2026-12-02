@@ -64,6 +64,9 @@ class ReservationRepository(
                     "storeName" to bag.storeName,
                     "pickupStart" to Timestamp(Date(bag.pickupStart)),
                     "pickupEnd" to Timestamp(Date(bag.pickupEnd)),
+                    // Per bag, for the money saved on Orders
+                    "price" to bag.price,
+                    "originalValue" to bag.originalValue,
                 ),
             )
         }.await()
@@ -153,6 +156,8 @@ class ReservationRepository(
             status = status.value,
             // A reservation that is still being written has no server time yet: use the estimate
             createdAt = getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0,
+            price = getDouble("price") ?: 0.0,
+            originalValue = getDouble("originalValue") ?: 0.0,
         )
     }
 

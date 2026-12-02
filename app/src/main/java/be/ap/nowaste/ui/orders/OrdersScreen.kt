@@ -15,6 +15,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,6 +87,7 @@ private fun OrderList(state: OrdersUiState, viewModel: OrdersViewModel, modifier
                 FormMessage(state.errorMessage, isError = true)
             }
         }
+        state.moneySaved?.let { saved -> item { MoneySavedCard(saved) } }
         if (state.active.isNotEmpty()) {
             item { Text(stringResource(R.string.orders_active), style = MaterialTheme.typography.titleMedium) }
             items(state.active, key = { it.id }) { OrderCard(it, state.cancellingId, viewModel::onCancelClick) }
@@ -94,6 +96,23 @@ private fun OrderList(state: OrdersUiState, viewModel: OrdersViewModel, modifier
             item { Text(stringResource(R.string.orders_past), style = MaterialTheme.typography.titleMedium) }
             items(state.past, key = { it.id }) { OrderCard(it, state.cancellingId, viewModel::onCancelClick) }
         }
+    }
+}
+
+@Composable
+private fun MoneySavedCard(moneySaved: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    ) {
+        Text(
+            stringResource(R.string.orders_money_saved, moneySaved),
+            modifier = Modifier.padding(16.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
     }
 }
 

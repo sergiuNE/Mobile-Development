@@ -13,6 +13,7 @@ import be.ap.nowaste.data.reservation.ReservationRepository
 import be.ap.nowaste.data.reservation.ReservationStatus
 import be.ap.nowaste.data.reservation.canCancel
 import be.ap.nowaste.data.reservation.isActive
+import be.ap.nowaste.data.reservation.moneySaved
 import be.ap.nowaste.data.reservation.splitActiveAndPast
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -27,9 +28,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Currency
 
 private const val CANCEL_TIMEOUT_MS = 15_000L
 private const val CLOCK_TICK_MS = 60_000L
@@ -56,6 +59,8 @@ data class OrdersUiState(
     val isLoading: Boolean = true,
     val active: List<OrderItem> = emptyList(),
     val past: List<OrderItem> = emptyList(),
+    /** Money saved on collected orders, formatted. Null while it is 0, then no card is shown. */
+    val moneySaved: String? = null,
     /** K11: the reservation the confirm dialog is about, or null when no dialog is open. */
     val confirmCancelId: String? = null,
     /** K11: the reservation that is being cancelled right now. */
@@ -75,6 +80,7 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
 
     private val dateFormat = DateTimeFormatter.ofPattern("EEE d MMM").withZone(ZoneId.systemDefault())
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
+    private val priceFormat = NumberFormat.getCurrencyInstance().apply { currency = Currency.getInstance("EUR") }
 
     init {
         sync()
@@ -98,8 +104,14 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             combine(repository.customerOrders(cache), clock()) { orders, now -> orders to now }.collect { (orders, now) ->
                 val (active, past) = splitActiveAndPast(orders, now)
+                val saved = moneySaved(orders)
                 _uiState.update {
-                    it.copy(isLoading = false, active = active.map { order -> order.toItem(now) }, past = past.map { order -> order.toItem(now) })
+                    it.copy(
+                        isLoading = false,
+                        active = active.map { order -> order.toItem(now) },
+                        past = past.map { order -> order.toItem(now) },
+                        moneySaved = if (saved > 0) priceFormat.format(saved) else null,
+                    )
                 }
             }
         }
