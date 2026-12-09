@@ -15,10 +15,11 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Feedback lector: eigen markers op de kaart, slider voor de afstand in km
 - [x] Robuustheid: foutmeldingen, laadindicatoren, rotatie (G1, G2, G3)
 - [x] Performance testing
-- [ ] Demovideo en voorbereiding presentatie
+- [x] Demovideo
 - [x] Extra: statistieken voor de handelaar (pakketten verkocht en opgehaald deze week, omzet), gelezen uit `reservations`
 - [x] Extra: zoeken in Ontdekken op titel en winkelnaam
 - [x] Extra: sorteren op afstand, prijs of ophaalvenster
+- [x] Extra: profielscherm voor klant en handelaar: naam, e-mail en rol bekijken, naam aanpassen (`users/{uid}`), wachtwoord wijzigen via de reset-mail (A4), voorkeuren (thema systeem/licht/donker, standaard afstandsfilter) en uitloggen. Een profielknop vervangt de uitlogknop in de titelbalk; uitloggen gebeurt op het profielscherm
 
 **Laurens:** klant
 - [x] Locatiepermissie en gekozen locatie, "Bags near {city}" (Engelse versie van "Pakketten in de buurt van {gemeente}") (K1, K2)
@@ -37,7 +38,6 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Retrofit voor Nominatim, met User-Agent, max. 1 aanvraag per seconde en cache in Room
 - [x] Eigen naam, huisstijl, app-icoon en dark mode (G4), zonder paars
 - [x] Extra: QR-code voor de ophaalcode (klant toont, handelaar scant); nieuwe dependencies samen goedgekeurd op 2/12: ZXing `core` om de QR-code te maken en Google Code Scanner (`play-services-code-scanner`) om te scannen, zonder camerapermissie
-- [ ] Extra: profielscherm voor klant en handelaar: naam, e-mail en rol bekijken, naam aanpassen (`users/{uid}`), wachtwoord wijzigen via de reset-mail (A4), voorkeuren (thema systeem/licht/donker, standaard afstandsfilter) en uitloggen. Een profielknop vervangt de uitlogknop in de titelbalk; uitloggen gebeurt op het profielscherm
 
 ## Fasen
 
@@ -54,7 +54,7 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 | 5 | Pakketdetail, reserveren, ophaalcode, Bestellingen via Room, Favorieten | K7, K8, K9, K10, K12 | Laurens | K7, K8, K9, K10 klaar (23/11), K12 klaar (24/11). |
 | 6 | Annuleren, filters | K11, K6 | Laurens | K6 (5/11) en K11 (23/11) klaar. |
 | 6 | Robuustheid: geen internet, geen locatie, lege lijsten, ongeldige invoer, rotatie, laadindicatoren | G1, G2, G3 | Sergiu | Klaar (25/11) |
-| 7 | Huisstijl en dark mode afwerken, alle Must-vereisten testen, demovideo opnemen | G4 | Sergiu | Huisstijl, dark mode en tests klaar (25/11). Demovideo nog op te nemen. |
+| 7 | Huisstijl en dark mode afwerken, alle Must-vereisten testen, demovideo opnemen | G4 | Sergiu | Huisstijl, dark mode en tests klaar (25/11). Demovideo klaar (9/12). |
 | 7 | Performance testing: opstarttijd, vloeiend scrollen, geheugen | Basis | Sergiu | Klaar (25/11) |
 
 Must-vereisten gaan altijd voor Should-vereisten (A4, K6, K11, H6, H7, G4).
@@ -140,6 +140,14 @@ Noteer na elk overleg met de docent wat af is en wat gepland is.
 - [x] Extra: QR-code voor de ophaalcode. De klant ziet de QR-code onder de code na het reserveren en bij actieve bestellingen; altijd zwart op wit, ook in dark mode, en gemaakt op `Dispatchers.Default`. De handelaar tikt op "Scan QR code" in "Check pickup code": de code wordt ingevuld en meteen gecontroleerd (H6). Zonder scanner (geen Google Play services) volgt een melding en blijft typen mogelijk
 - [x] Nieuwe dependencies (samen goedgekeurd op 2/12): ZXing `core` 3.5.4 om de QR-code te maken, Google Code Scanner (`play-services-code-scanner` 16.1.0) om te scannen. Geen camerapermissie nodig: de scanner toont zijn eigen camerascherm
 - [x] Unit tests voor statistieken, begin van de week, zoeken, sorteren en de QR-code (9 nieuwe tests, 56 in totaal); `./gradlew test lint assembleDebug` slaagt
+
+*9/12*
+- [x] Extra: profielscherm voor klant en handelaar via de profielknop in de titelbalk (vervangt de uitlogknop): e-mail en rol bekijken, naam aanpassen in `users/{uid}` (de security rules laten de rol niet wijzigen), wachtwoord wijzigen via de reset-mail (A4) en uitloggen (rode knop)
+- [x] Voorkeuren op het profiel, bewaard op het toestel met `SharedPreferences` (geen nieuwe dependency): thema systeem, licht of donker (ook de iconen van de statusbalk volgen het gekozen thema) en, voor de klant, de standaard afstand in Ontdekken. Ontdekken neemt een gewijzigde standaard meteen over
+- [x] Laadindicator bij laden, naam opslaan en reset-mail; foutmelding zonder internet; ingevulde naam overleeft rotatie (G1, G2, G3)
+- [x] Unit test voor de afstand van de slider (1 nieuwe test, 57 in totaal); `./gradlew test lint assembleDebug` slaagt
+- [x] Getest op de emulator (Pixel 7) met een nieuwe testhandelaar en testklant: registreren, winkel, pakket met foto, zoeken, kaart, favoriet, reserveren met QR-code, code controleren, statistieken, bespaard bedrag, profiel (naam, thema, standaard afstand), rotatie en uitloggen
+- [x] Demovideo (± 1 min) van de hele app, klant en handelaar, met echte schermen van de emulator. Staat lokaal in `brag-output/brag.mp4`, niet in git
 
 **Laurens**
 - [x] Android-project opgezet: Kotlin, Jetpack Compose, type-safe Navigation Compose, package `be.ap.nowaste`
