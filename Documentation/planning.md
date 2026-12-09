@@ -147,7 +147,7 @@ Noteer na elk overleg met de docent wat af is en wat gepland is.
 - [x] Laadindicator bij laden, naam opslaan en reset-mail; foutmelding zonder internet; ingevulde naam overleeft rotatie (G1, G2, G3)
 - [x] Unit test voor de afstand van de slider (1 nieuwe test, 57 in totaal); `./gradlew test lint assembleDebug` slaagt
 - [x] Getest op de emulator (Pixel 7) met een nieuwe testhandelaar en testklant: registreren, winkel, pakket met foto, zoeken, kaart, favoriet, reserveren met QR-code, code controleren, statistieken, bespaard bedrag, profiel (naam, thema, standaard afstand), rotatie en uitloggen
-- [x] Demovideo (± 1 min) van de hele app, klant en handelaar, met echte schermen van de emulator. Staat lokaal in `brag-output/brag.mp4`, niet in git
+- [x] Demovideo (± 1 min) van de hele app, klant en handelaar, met echte schermen van de emulator. Staat in [`Demo/NoWaste-demo.mp4`](../Demo/NoWaste-demo.mp4)
 
 **Laurens**
 - [x] Android-project opgezet: Kotlin, Jetpack Compose, type-safe Navigation Compose, package `be.ap.nowaste`
