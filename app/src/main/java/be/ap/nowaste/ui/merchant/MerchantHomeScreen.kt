@@ -25,11 +25,11 @@ import be.ap.nowaste.R
 import be.ap.nowaste.ui.merchant.bags.BagFormScreen
 import be.ap.nowaste.ui.merchant.bags.MyBagsScreen
 import be.ap.nowaste.ui.navigation.BagForm
-import be.ap.nowaste.ui.navigation.LogoutButton
 import be.ap.nowaste.ui.navigation.MyBags
 import be.ap.nowaste.ui.navigation.MyStore
 import be.ap.nowaste.ui.navigation.NavigationScaffold
 import be.ap.nowaste.ui.navigation.NavigationTab
+import be.ap.nowaste.ui.navigation.ProfileButton
 
 private data class MerchantTab(val route: Any, @StringRes val label: Int, val icon: ImageVector)
 
@@ -41,7 +41,7 @@ private val merchantTabs = listOf(
 /** Merchant home: "My bags" (H3–H7) and "My store" (H1, H2). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MerchantHomeScreen(onLogout: () -> Unit) {
+fun MerchantHomeScreen(onProfile: () -> Unit) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
@@ -69,7 +69,7 @@ fun MerchantHomeScreen(onLogout: () -> Unit) {
                         }
                     }
                 },
-                actions = { LogoutButton(onLogout) },
+                actions = { ProfileButton(onProfile) },
             )
         },
         tabs = tabs,

@@ -35,6 +35,16 @@ class BagFiltersTest {
     private val categories = mapOf("bakery" to StoreCategory.BAKERY, "other" to StoreCategory.OTHER)
 
     @Test
+    fun sliderAtTheEndMeansAnyDistance() {
+        assertEquals(1, distanceFilterFromSlider(1))
+        assertEquals(19, distanceFilterFromSlider(19))
+        assertEquals(null, distanceFilterFromSlider(MAX_DISTANCE_KM))
+        // Out of range is clamped: below the minimum is 1 km, above the maximum is any distance
+        assertEquals(1, distanceFilterFromSlider(0))
+        assertEquals(null, distanceFilterFromSlider(25))
+    }
+
+    @Test
     fun maxDistanceLeavesOutBagsFurtherAway() {
         val bags = listOf(bag("near", distanceInKm = 0.1), bag("3km", distanceInKm = 3.0), bag("9km", distanceInKm = 9.0))
 

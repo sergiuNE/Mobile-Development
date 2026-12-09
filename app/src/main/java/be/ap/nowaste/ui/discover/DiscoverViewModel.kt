@@ -16,6 +16,7 @@ import be.ap.nowaste.data.geocoding.GeocodingRepository
 import be.ap.nowaste.data.geocoding.ZOOM_CITY
 import be.ap.nowaste.data.local.AppDatabase
 import be.ap.nowaste.data.location.LocationRepository
+import be.ap.nowaste.data.settings.SettingsRepository
 import be.ap.nowaste.data.store.StoreCategory
 import be.ap.nowaste.data.store.StoreRepository
 import be.ap.nowaste.ui.map.Coordinates
@@ -53,6 +54,9 @@ private const val CLOCK_TICK_MS = 60_000L
 /** Range of the distance slider (K6, slider on feedback lector). The last step means "any distance". */
 const val MIN_DISTANCE_KM = 1
 const val MAX_DISTANCE_KM = 20
+
+/** Distance filter for a slider position: null (no limit) at [MAX_DISTANCE_KM]. Also used for the default on the profile. */
+fun distanceFilterFromSlider(km: Int): Int? = km.coerceIn(MIN_DISTANCE_KM, MAX_DISTANCE_KM).takeIf { it < MAX_DISTANCE_KM }
 
 /** A bag as shown in the list: texts are formatted and the photo is decoded already. */
 data class BagListItem(
@@ -169,6 +173,7 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
     private val geocodingRepository = GeocodingRepository(AppDatabase.get(application).cachedAddressDao())
     private val bagRepository = BagRepository()
     private val storeRepository = StoreRepository()
+    private val settingsRepository = SettingsRepository(application)
 
     private val _uiState = MutableStateFlow(DiscoverUiState())
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
@@ -185,13 +190,16 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
         // Allowed earlier: no need to explain and ask again
         if (locationRepository.hasPermission()) locate()
         observeBags()
+        // Extra: start with the default distance from the profile, and follow it when it changes there
+        viewModelScope.launch {
+            settingsRepository.defaultDistanceKm.collect { km -> _uiState.update { it.copy(maxDistanceKm = km) } }
+        }
     }
 
     fun retryBags() = observeBags()
 
     /** Slider at [MAX_DISTANCE_KM] means no distance limit. */
-    fun onDistanceFilter(km: Int) =
-        _uiState.update { it.copy(maxDistanceKm = km.coerceIn(MIN_DISTANCE_KM, MAX_DISTANCE_KM).takeIf { km < MAX_DISTANCE_KM }) }
+    fun onDistanceFilter(km: Int) = _uiState.update { it.copy(maxDistanceKm = distanceFilterFromSlider(km)) }
 
     fun onCategoryFilter(category: StoreCategory) =
         _uiState.update { it.copy(category = if (it.category == category) null else category) }
