@@ -100,6 +100,21 @@
     <string name="location_unavailable">Your location could not be found. Turn on location on your phone, or choose a location on the map.</string>
 
     <string name="logout">Log out</string>
+
+    <string name="profile_title">Profile</string>
+    <string name="profile_account">Account</string>
+    <string name="profile_role">Role</string>
+    <string name="profile_save_name">Save name</string>
+    <string name="profile_name_saved">Your name has been saved.</string>
+    <string name="profile_password">Password</string>
+    <string name="profile_password_hint">We send a link to %1$s to choose a new password.</string>
+    <string name="profile_send_reset">Send reset link</string>
+    <string name="profile_preferences">Preferences</string>
+    <string name="profile_theme">Theme</string>
+    <string name="profile_default_distance">Default distance in Discover</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
     <string name="retry">Try again</string>
     <string name="cancel">Cancel</string>
     <string name="error_no_internet">No internet connection. Check your connection and try again.</string>

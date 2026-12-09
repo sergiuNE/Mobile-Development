@@ -298,7 +298,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun DistanceSlider(maxDistanceKm: Int?, onChange: (Int) -> Unit) {
+internal fun DistanceSlider(maxDistanceKm: Int?, onChange: (Int) -> Unit) {
     val km = maxDistanceKm ?: MAX_DISTANCE_KM
     val label = if (maxDistanceKm == null) {
         stringResource(R.string.discover_filter_any_distance)

@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
@@ -19,7 +19,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,6 +47,7 @@ import be.ap.nowaste.ui.discover.MapScreen
 import be.ap.nowaste.ui.favorites.FavoritesScreen
 import be.ap.nowaste.ui.merchant.MerchantHomeScreen
 import be.ap.nowaste.ui.orders.OrdersScreen
+import be.ap.nowaste.ui.profile.ProfileScreen
 
 private data class TopLevelDestination(
     val route: Any,
@@ -108,14 +108,16 @@ private fun AppNavHost(startDestination: Any, onLogout: () -> Unit) {
                 onLoginClick = { navController.popBackStack() },
             )
         }
-        composable<CustomerHome> { CustomerHome(onLogout = ::logout) }
-        composable<MerchantHome> { MerchantHomeScreen(onLogout = ::logout) }
+        val openProfile = { navController.navigate(Profile) { launchSingleTop = true } }
+        composable<CustomerHome> { CustomerHome(onProfile = openProfile) }
+        composable<MerchantHome> { MerchantHomeScreen(onProfile = openProfile) }
+        composable<Profile> { ProfileScreen(onBack = { navController.popBackStack() }, onLogout = ::logout) }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomerHome(onLogout: () -> Unit) {
+private fun CustomerHome(onProfile: () -> Unit) {
     val navController = rememberNavController()
     // Created here, not per tab: list and map share the location, the bags and the filters
     val discoverViewModel: DiscoverViewModel = viewModel()
@@ -153,7 +155,7 @@ private fun CustomerHome(onLogout: () -> Unit) {
                         }
                     }
                 },
-                actions = { LogoutButton(onLogout) },
+                actions = { ProfileButton(onProfile) },
             )
         },
         tabs = tabs,
@@ -168,15 +170,11 @@ private fun CustomerHome(onLogout: () -> Unit) {
     }
 }
 
-/** Red, like every destructive action (see UI/UI.md). */
+/** Opens the profile; logging out happens there. */
 @Composable
-fun LogoutButton(onLogout: () -> Unit) {
-    IconButton(onClick = onLogout) {
-        Icon(
-            Icons.AutoMirrored.Filled.ExitToApp,
-            contentDescription = stringResource(R.string.logout),
-            tint = MaterialTheme.colorScheme.error,
-        )
+fun ProfileButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(Icons.Filled.AccountCircle, contentDescription = stringResource(R.string.profile_title))
     }
 }
 

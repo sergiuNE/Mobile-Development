@@ -17,6 +17,10 @@ data object CustomerHome
 @Serializable
 data object MerchantHome
 
+/** Extra: profile of the customer or merchant, opened from the title bar. */
+@Serializable
+data object Profile
+
 // Customer tabs inside CustomerHome
 @Serializable
 data object Discover

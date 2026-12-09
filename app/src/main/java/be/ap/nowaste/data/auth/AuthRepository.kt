@@ -54,6 +54,25 @@ class AuthRepository(
         Unit
     }
 
+    /** Name, email and role from users/{uid} (profile screen). */
+    suspend fun currentProfile(): UserProfile = mapErrors {
+        val user = auth.currentUser ?: throw AuthException(AuthError.PROFILE_MISSING)
+        val snapshot = users.document(user.uid).get().await()
+        val role = UserRole.fromValue(snapshot.getString("role")) ?: throw AuthException(AuthError.PROFILE_MISSING)
+        UserProfile(
+            name = snapshot.getString("name").orEmpty(),
+            email = snapshot.getString("email") ?: user.email.orEmpty(),
+            role = role,
+        )
+    }
+
+    /** Only the name changes: the security rules refuse a new role. */
+    suspend fun updateName(name: String) = mapErrors {
+        val uid = auth.currentUser?.uid ?: throw AuthException(AuthError.PROFILE_MISSING)
+        users.document(uid).update("name", name).await()
+        Unit
+    }
+
     fun logout() = auth.signOut()
 
     private suspend fun fetchRole(uid: String): UserRole {
