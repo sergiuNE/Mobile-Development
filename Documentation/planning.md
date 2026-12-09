@@ -30,6 +30,7 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Extra: bespaard bedrag in Bestellingen (som van `originalValue - price` over de opgehaalde reservaties)
 - [ ] Extra: knop "Directions" op het pakketdetail die een `geo:`-intent opent in een kaartapp
 - [ ] Extra: lokale herinnering ± 30 min voor `pickupStart` van een actieve reservatie (permissie `POST_NOTIFICATIONS`)
+- [ ] Extra: UI-polish en de app mooier maken waar dat beter kan
 
 **Samen:**
 - [x] Projectopzet: Compose, Navigation, MVVM-structuur
