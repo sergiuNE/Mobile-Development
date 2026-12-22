@@ -33,7 +33,7 @@ Palet: [coolors.co](https://coolors.co/palette/d9ed92-b5e48c-99d98c-76c893-52b69
 | ![](https://placehold.co/16x16/1E6091/1E6091.png) | `#1E6091` |
 | ![](https://placehold.co/16x16/184E77/184E77.png) | `#184E77` |
 
-In light mode is de hoofdkleur een donkerdere tint van `#52B69A`, namelijk `#1F7A5C`: de groenen uit het palet zijn te licht om leesbaar te zijn op wit. Dark mode gebruikt `#76C893`.
+In light mode is de hoofdkleur een donkerdere tint van `#52B69A`, namelijk `#1D7457`: de groenen uit het palet zijn te licht om leesbaar te zijn op wit. Dark mode gebruikt `#76C893`.
 
 Acties zoals uitloggen, verwijderen en annuleren zijn **rood**. Gebruik hiervoor de `error`-kleur van het Material-thema.
 

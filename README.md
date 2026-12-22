@@ -23,7 +23,8 @@ Gebouwd met Kotlin, Jetpack Compose, Firebase, Room en OSMDroid.
 
 1. Installeer Android Studio (met Android SDK 37).
 2. Open de projectmap in Android Studio. `local.properties` met het SDK-pad wordt automatisch aangemaakt.
-3. Bouw en start de app met de knop Run, of in een terminal:
+3. Download `google-services.json` uit de Firebase-console en zet het in `app/` (zie [werkafspraken.md](Documentation/werkafspraken.md#commandos)). Zonder dit bestand bouwt de app niet.
+4. Bouw en start de app met de knop Run, of in een terminal:
 
    ```bash
    ./gradlew installDebug   # Windows: gradlew.bat installDebug

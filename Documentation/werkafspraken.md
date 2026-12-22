@@ -29,7 +29,6 @@ Voer deze commando's uit in de projectmap (op Windows `gradlew.bat` in plaats va
 | App bouwen (debug)                  | `./gradlew assembleDebug`        |
 | App installeren op toestel/emulator | `./gradlew installDebug`         |
 | Unit tests                          | `./gradlew test`                 |
-| Instrumented tests                  | `./gradlew connectedAndroidTest` |
 | Lint                                | `./gradlew lint`                 |
 
 ## Taal
@@ -69,9 +68,10 @@ Voer deze commando's uit in de projectmap (op Windows `gradlew.bat` in plaats va
 De namen uit de opgave liggen vast. Je mag velden toevoegen, maar niet hernoemen.
 
 - **Firestore:** `users/{uid}`, `stores/{storeId}`, `bags/{bagId}`, `reservations/{id}`. De rol in `users` is `"customer"` of `"merchant"`.
-- **Extra velden:** `stores` heeft ook `street` en `postcode` (apart aanpasbaar in Mijn winkel). `reservations` heeft ook `bagTitle`, `storeName`, `pickupStart`, `pickupEnd`, `price` en `originalValue`, gekopieerd uit het pakket bij het reserveren, zodat Bestellingen (K10) ze in Room kan zetten zonder het pakket op te vragen (`price` en `originalValue` zijn nodig voor het bespaarde bedrag).
+- **Extra velden:** `stores` heeft ook `street` en `postcode` (apart aanpasbaar in Mijn winkel). `bags` heeft ook `lastReservationId`: de reservatie die `quantityLeft` het laatst wijzigde. De security rules controleren daarmee dat de voorraad enkel samen met een reservatie verandert. `reservations` heeft ook `bagTitle`, `storeName`, `pickupStart`, `pickupEnd`, `price` en `originalValue`, gekopieerd uit het pakket bij het reserveren, zodat Bestellingen (K10) ze in Room kan zetten zonder het pakket op te vragen (`price` en `originalValue` zijn nodig voor het bespaarde bedrag).
 - **Ophaalcode:** 6 tekens uit A–Z en 2–9, zonder 0/O/1/I. Reserveren verlaagt `quantityLeft` en maakt de reservatie aan in één transactie.
-- **Room:** `FavoriteStore`, `CachedReservation`, `CachedAddress` in één `@Database`-singleton.
+- **Kopieën in `bags`:** `storeName` en `location` komen uit de winkel. Mijn winkel opslaan past ze in één batch aan in alle pakketten van die winkel.
+- **Room:** `FavoriteStore`, `CachedReservation`, `CachedAddress` in één `@Database`-singleton. Vanaf versie 4 heeft elke wijziging aan een entity een `Migration` nodig: anders zouden de favorieten verloren gaan.
 
 ## Architectuurregels
 
@@ -161,7 +161,7 @@ De scope beschrijft het onderdeel waarop de wijziging betrekking heeft, bijvoorb
 - Voeg geen nieuwe dependencies toe zonder dat daar een duidelijke reden voor is.
 - Ga zorgvuldig om met foutmeldingen, gebruikersinvoer en gevoelige gegevens.
 - Zet geen wachtwoorden, API-sleutels of andere geheimen in de repository.
-- Laat Firestore nooit in "test mode" staan. Security rules: enkel ingelogde gebruikers lezen en schrijven, een gebruiker wijzigt enkel zijn eigen profiel.
+- Laat Firestore nooit in "test mode" staan. Security rules: enkel ingelogde gebruikers lezen en schrijven, een gebruiker leest en wijzigt enkel zijn eigen profiel. Een wijziging in `firestore.rules` werkt pas na publiceren in de Firebase-console.
 - Pas bestaande functionaliteit niet onnodig aan wanneer je een nieuwe feature toevoegt.
 
 ## Definition of Done

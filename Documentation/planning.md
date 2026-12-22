@@ -214,6 +214,18 @@ Noteer na elk overleg met de docent wat af is en wat gepland is.
 - [x] `POST_NOTIFICATIONS` wordt pas gevraagd na uitleg en een tik op "Remind me", op het scherm na het reserveren. Definitief geweigerd: knop naar de instellingen. Begint het ophalen binnen 35 minuten, dan is er geen herinnering
 - [x] De reservaties synchroniseren nu op elk tabblad van de klant (`OrdersViewModel` in `CustomerHome`), zodat de herinneringen ook kloppen als Bestellingen niet geopend wordt
 - [x] Extra: UI-polish: witte kaarten met schaduw en rondere hoeken, vettere titels, kortingspercentage op de foto van een pakket, status als gekleurd label, ophaalcode en QR-code naast elkaar in Bestellingen, lege lijsten met icoon en uitleg, snellere schermovergangen (200 ms in plaats van 700 ms), geanimeerde lijsten en een leesbaar logo in dark mode. Ook toegepast op Mijn pakketten van de handelaar
-- [x] Light mode: knoppen, titels, prijzen en iconen zijn groen (`#1F7A5C`) in plaats van blauw, zoals in dark mode (zie `UI/UI.md`)
+- [x] Light mode: knoppen, titels, prijzen en iconen zijn groen (`#1D7457`) in plaats van blauw, zoals in dark mode (zie `UI/UI.md`)
 - [x] Unit tests voor het moment van de herinnering en het kortingspercentage (3 nieuwe tests, 60 in totaal); `./gradlew assembleDebug testDebugUnitTest lintDebug` slaagt
 - [x] Klantkant getest op een toestel (OnePlus, Android 16): route in Google Maps, reserveren met herinnering, annuleren verwijdert het alarm, Bestellingen, favorieten, zoeken zonder resultaat, rotatie, light en dark mode. Koude start ± 0,6 s; scrollen in Ontdekken: 401 frames, 2,5 % janky, 90e percentiel 12 ms (debug-build)
+
+*22/12, nazicht van de hele app* (branch `fix-25-audit-fixes`, ook in de code van Sergiu)
+- [x] Security rules: een klant wijzigt `quantityLeft` enkel nog samen met zijn eigen reservatie, in dezelfde transactie (nieuw veld `lastReservationId` in `bags`). Annuleren na het begin van het ophaalvenster kan ook niet meer buiten de app om, en een gebruiker leest enkel zijn eigen profiel. **Publiceren in de Firebase-console samen met de nieuwe app: een oude versie van de app kan daarna niet meer reserveren of annuleren**
+- [x] Twee klanten die tegelijk reserveren: weigeren de security rules de traagste, dan probeert de app het één keer opnieuw met de nieuwe voorraad (K8)
+- [x] Navigatie: dubbel tikken op "terug" in het profiel gaf een leeg scherm
+- [x] Ophaalvenster van een pakket met reservaties ligt vast tot het voorbij is, en een pakket van gisteren opnieuw aanbieden begint zonder de oude reservaties (H7); een verplaatste of hernoemde winkel past ook zijn pakketten aan (H1)
+- [x] Kaart: in landscape staan de filters naast de kaart, positie en zoom blijven bewaard na rotatie of terugkeren, en de bronvermelding van OpenStreetMap staat op elke kaart (K4, G2)
+- [x] Duidelijkere meldingen: ongeldig formulier, annuleren zonder internet, te veel foute wachtwoorden, trage verbinding bij het opslaan van een pakket, offline op Mijn pakketten (A3, G1)
+- [x] Een half afgewerkte registratie blokkeert het e-mailadres niet meer (A1)
+- [x] Pakketdetail en Mijn pakketten volgen de klok; favorieten volgen een hernoemde of verplaatste winkel; een herinnering die tijdens een herstart werd gemist, verschijnt alsnog
+- [x] Code: één functie voor foutmeldingen, één klok en gedeelde componenten in plaats van kopieën; de datalaag hangt niet meer af van de UI
+- [x] Unit tests voor annuleren, vergrendeld ophaalvenster, prijs, limiet van Nominatim en gemiste herinnering (9 nieuwe tests, 69 in totaal)
