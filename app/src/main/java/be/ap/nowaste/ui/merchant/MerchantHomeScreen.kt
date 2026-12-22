@@ -1,6 +1,9 @@
 package be.ap.nowaste.ui.merchant
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
@@ -30,6 +33,7 @@ import be.ap.nowaste.ui.navigation.MyStore
 import be.ap.nowaste.ui.navigation.NavigationScaffold
 import be.ap.nowaste.ui.navigation.NavigationTab
 import be.ap.nowaste.ui.navigation.ProfileButton
+import be.ap.nowaste.ui.navigation.SCREEN_FADE_MS
 
 private data class MerchantTab(val route: Any, @StringRes val label: Int, val icon: ImageVector)
 
@@ -74,7 +78,12 @@ fun MerchantHomeScreen(onProfile: () -> Unit) {
         },
         tabs = tabs,
     ) {
-        NavHost(navController = navController, startDestination = MyBags) {
+        NavHost(
+            navController = navController,
+            startDestination = MyBags,
+            enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+            exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+        ) {
             composable<MyBags> {
                 MyBagsScreen(
                     onNewBag = { navController.navigate(BagForm()) },

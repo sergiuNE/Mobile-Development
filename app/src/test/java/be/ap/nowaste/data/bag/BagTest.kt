@@ -90,4 +90,11 @@ class BagTest {
         val distance = bag(latitude = 51.2272).distanceInMeters(51.2172, 4.4127)
         assertEquals(1112.0, distance, 10.0)
     }
+
+    @Test
+    fun discountIsARoundedPercentageAndNeverNegative() {
+        assertEquals(67, bag().discountPercent)
+        assertEquals(0, bag().copy(price = 12.0).discountPercent)
+        assertEquals(0, bag().copy(originalValue = 0.0).discountPercent)
+    }
 }

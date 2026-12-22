@@ -20,6 +20,11 @@ import be.ap.nowaste.ui.navigation.NoWasteApp
 import be.ap.nowaste.ui.theme.NoWasteTheme
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** Set by the pickup reminder: open the Orders tab, where the pickup code is. */
+        const val EXTRA_OPEN_ORDERS = "openOrders"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

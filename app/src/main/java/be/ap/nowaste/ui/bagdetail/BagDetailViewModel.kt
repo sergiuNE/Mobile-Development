@@ -15,6 +15,7 @@ import be.ap.nowaste.data.bag.decodeBagPhoto
 import be.ap.nowaste.data.favorite.FavoriteRepository
 import be.ap.nowaste.data.isOnline
 import be.ap.nowaste.data.local.AppDatabase
+import be.ap.nowaste.data.reminder.reminderTime
 import be.ap.nowaste.data.reservation.NotEnoughBagsException
 import be.ap.nowaste.data.reservation.ReservationRepository
 import be.ap.nowaste.data.store.StoreRepository
@@ -55,6 +56,9 @@ data class BagDetailItem(
     val storeLocation: Coordinates,
     /** False when it is sold out, offline or the pickup window is over: then it cannot be reserved. */
     val isAvailable: Boolean,
+    val discountPercent: Int,
+    /** Unformatted, to know if there is still time for a reminder. */
+    val pickupStartMillis: Long,
 )
 
 data class BagDetailUiState(
@@ -74,6 +78,8 @@ data class BagDetailUiState(
     val pickupCode: String? = null,
     /** Kept apart from [quantity]: after reserving, fewer are left and [quantity] gets lowered to that. */
     val reservedQuantity: Int = 0,
+    /** Extra: false when the pickup starts too soon for a reminder. */
+    val hasReminder: Boolean = false,
 )
 
 class BagDetailViewModel(application: Application, savedStateHandle: SavedStateHandle) : AndroidViewModel(application) {
@@ -184,6 +190,8 @@ class BagDetailViewModel(application: Application, savedStateHandle: SavedStateH
 
     fun onDecrease() = _uiState.update { it.copy(quantity = (it.quantity - 1).coerceAtLeast(1), errorMessage = null) }
 
+    fun onNoMapApp() = _uiState.update { it.copy(errorMessage = R.string.bag_detail_no_map_app) }
+
     /** K8: reserve in a transaction. K9: on success the pickup code appears. */
     fun reserve() {
         val state = _uiState.value
@@ -201,7 +209,12 @@ class BagDetailViewModel(application: Application, savedStateHandle: SavedStateH
                     if (code == null) {
                         it.copy(isReserving = false, errorMessage = R.string.reserve_error_slow)
                     } else {
-                        it.copy(isReserving = false, pickupCode = code, reservedQuantity = state.quantity)
+                        it.copy(
+                            isReserving = false,
+                            pickupCode = code,
+                            reservedQuantity = state.quantity,
+                            hasReminder = reminderTime(state.bag.pickupStartMillis, System.currentTimeMillis()) != null,
+                        )
                     }
                 }
             } catch (e: CancellationException) {
@@ -229,5 +242,7 @@ class BagDetailViewModel(application: Application, savedStateHandle: SavedStateH
         quantityLeft = quantityLeft,
         storeLocation = Coordinates(latitude, longitude),
         isAvailable = isAvailable(System.currentTimeMillis()),
+        discountPercent = discountPercent,
+        pickupStartMillis = pickupStart,
     )
 }

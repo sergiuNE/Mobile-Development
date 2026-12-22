@@ -1,6 +1,10 @@
 package be.ap.nowaste.ui.navigation
 
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +23,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +42,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import be.ap.nowaste.MainActivity
 import be.ap.nowaste.R
 import be.ap.nowaste.data.auth.UserRole
 import be.ap.nowaste.ui.auth.LoginScreen
@@ -47,6 +54,7 @@ import be.ap.nowaste.ui.discover.MapScreen
 import be.ap.nowaste.ui.favorites.FavoritesScreen
 import be.ap.nowaste.ui.merchant.MerchantHomeScreen
 import be.ap.nowaste.ui.orders.OrdersScreen
+import be.ap.nowaste.ui.orders.OrdersViewModel
 import be.ap.nowaste.ui.profile.ProfileScreen
 
 private data class TopLevelDestination(
@@ -95,7 +103,12 @@ private fun AppNavHost(startDestination: Any, onLogout: () -> Unit) {
         }
     }
 
-    NavHost(navController = navController, startDestination = startDestination) {
+    NavHost(
+        navController = navController,
+        startDestination = startDestination,
+        enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+        exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+    ) {
         composable<Login> {
             LoginScreen(
                 onLoggedIn = ::goHome,
@@ -121,10 +134,29 @@ private fun CustomerHome(onProfile: () -> Unit) {
     val navController = rememberNavController()
     // Created here, not per tab: list and map share the location, the bags and the filters
     val discoverViewModel: DiscoverViewModel = viewModel()
+    // Also created here: the reservations stay in sync on every tab, so the pickup reminders are right without opening Orders
+    val ordersViewModel: OrdersViewModel = viewModel()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val isBagDetail = currentDestination?.hasRoute(BagDetail::class) == true
     val openBag = { bagId: String -> navController.navigate(BagDetail(bagId)) }
+
+    fun openTab(route: Any) = navController.navigate(route) {
+        popUpTo(navController.graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
+    }
+
+    // Opened from a pickup reminder. The extra is removed, so a rotation does not go to Orders again
+    val intent = LocalActivity.current?.intent
+    LaunchedEffect(intent) {
+        if (intent?.getBooleanExtra(MainActivity.EXTRA_OPEN_ORDERS, false) == true) {
+            intent.removeExtra(MainActivity.EXTRA_OPEN_ORDERS)
+            openTab(Orders)
+        }
+    }
 
     // The detail gets the whole screen; back returns to the list or the map
     val tabs = if (isBagDetail) emptyList() else customerDestinations.map { destination ->
@@ -132,22 +164,14 @@ private fun CustomerHome(onProfile: () -> Unit) {
             label = destination.label,
             icon = destination.icon,
             selected = currentDestination?.hasRoute(destination.route::class) == true,
-            onClick = {
-                navController.navigate(destination.route) {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        saveState = true
-                    }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
+            onClick = { openTab(destination.route) },
         )
     }
 
     NavigationScaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = { Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.primary) },
                 navigationIcon = {
                     if (isBagDetail) {
                         IconButton(onClick = { navController.popBackStack() }) {
@@ -160,10 +184,15 @@ private fun CustomerHome(onProfile: () -> Unit) {
         },
         tabs = tabs,
     ) {
-        NavHost(navController = navController, startDestination = Discover) {
+        NavHost(
+            navController = navController,
+            startDestination = Discover,
+            enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+            exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+        ) {
             composable<Discover> { DiscoverScreen(discoverViewModel, onBagClick = openBag) }
             composable<BagsMap> { MapScreen(discoverViewModel, onBagClick = openBag) }
-            composable<Orders> { OrdersScreen() }
+            composable<Orders> { OrdersScreen(ordersViewModel) }
             composable<Favorites> { FavoritesScreen(discoverViewModel, onBagClick = openBag) }
             composable<BagDetail> { BagDetailScreen(onDone = { navController.popBackStack() }) }
         }

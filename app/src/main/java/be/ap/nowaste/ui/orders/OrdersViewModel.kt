@@ -8,6 +8,7 @@ import be.ap.nowaste.R
 import be.ap.nowaste.data.isOnline
 import be.ap.nowaste.data.local.AppDatabase
 import be.ap.nowaste.data.local.CachedReservation
+import be.ap.nowaste.data.reminder.PickupReminders
 import be.ap.nowaste.data.reservation.CannotCancelException
 import be.ap.nowaste.data.reservation.ReservationRepository
 import be.ap.nowaste.data.reservation.ReservationStatus
@@ -17,6 +18,7 @@ import be.ap.nowaste.data.reservation.moneySaved
 import be.ap.nowaste.data.reservation.splitActiveAndPast
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,6 +87,15 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
     init {
         sync()
         observeOrders()
+        planReminders()
+    }
+
+    /** Extra: every change of the orders in Room (new, cancelled, collected) also changes the pickup reminders. */
+    private fun planReminders() {
+        val reminders = PickupReminders(getApplication())
+        viewModelScope.launch(Dispatchers.Default) {
+            repository.customerOrders(cache).collect { reminders.update(it) }
+        }
     }
 
     /** K10: Firestore -> Room. The screen does not read this directly. */
