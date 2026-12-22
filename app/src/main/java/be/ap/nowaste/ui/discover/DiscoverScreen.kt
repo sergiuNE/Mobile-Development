@@ -38,8 +38,8 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -73,6 +75,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.ap.nowaste.R
 import be.ap.nowaste.data.store.StoreCategory
+import be.ap.nowaste.ui.DiscountBadge
+import be.ap.nowaste.ui.EmptyState
 import be.ap.nowaste.ui.auth.FormMessage
 import be.ap.nowaste.ui.map.PinPickerMap
 import be.ap.nowaste.ui.merchant.labelRes
@@ -222,7 +226,7 @@ private fun BagsNearby(state: DiscoverUiState, viewModel: DiscoverViewModel, onB
     // One scrolling list: in landscape a fixed header with the filters left no room for the bags
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(16.dp),
     ) {
         item {
@@ -313,6 +317,8 @@ internal fun DistanceSlider(maxDistanceKm: Int?, onChange: (Int) -> Unit) {
             valueRange = MIN_DISTANCE_KM.toFloat()..MAX_DISTANCE_KM.toFloat(),
             // One step per km
             steps = MAX_DISTANCE_KM - MIN_DISTANCE_KM - 1,
+            // 18 dots on the track are only noise: the label shows the distance
+            colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
             // At "any distance" the thumb sits at the screen edge: without this, dragging it is the system back gesture
             modifier = Modifier.weight(1f).systemGestureExclusion().semantics { contentDescription = label },
         )
@@ -388,9 +394,11 @@ private fun LazyListScope.bagItems(state: DiscoverUiState, onRetry: () -> Unit, 
             }
         }
         state.bags.isEmpty() -> item {
-            Text(stringResource(state.noBagsMessage()), textAlign = TextAlign.Center, modifier = messageModifier)
+            EmptyState(Icons.Filled.ShoppingCart, R.string.discover_no_bags_title, state.noBagsMessage())
         }
-        else -> items(state.bags, key = { it.id }) { bag -> BagCard(bag, onClick = { onBagClick(bag.id) }) }
+        else -> items(state.bags, key = { it.id }) { bag ->
+            BagCard(bag, onClick = { onBagClick(bag.id) }, Modifier.animateItem())
+        }
     }
 }
 
@@ -402,14 +410,17 @@ internal fun DiscoverUiState.noBagsMessage(): Int = when {
 }
 
 @Composable
-internal fun BagCard(bag: BagListItem, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+internal fun BagCard(bag: BagListItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BagPhoto(bag.photo)
+            Box {
+                BagPhoto(bag.photo)
+                DiscountBadge(bag.discountPercent, Modifier.align(Alignment.TopStart).padding(4.dp))
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     bag.storeName,
@@ -444,7 +455,7 @@ internal fun BagCard(bag: BagListItem, onClick: () -> Unit) {
 
 @Composable
 private fun BagPhoto(photo: ImageBitmap?) {
-    val photoModifier = Modifier.size(72.dp).clip(RoundedCornerShape(8.dp))
+    val photoModifier = Modifier.size(88.dp).clip(RoundedCornerShape(12.dp))
     if (photo != null) {
         Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = photoModifier)
     } else {

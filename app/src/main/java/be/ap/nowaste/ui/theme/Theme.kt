@@ -1,33 +1,38 @@
 package be.ap.nowaste.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 
 // Dynamic color is off on purpose: the app always uses the NoWaste palette.
 private val LightColors = lightColorScheme(
-    primary = Blue,
+    primary = DarkTeal,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFCDE6F2),
-    onPrimaryContainer = Navy,
-    secondary = Cyan,
+    primaryContainer = PaleGreen,
+    onPrimaryContainer = DeepGreen,
+    secondary = DarkTeal,
     onSecondary = Color.White,
     secondaryContainer = LightGreen,
-    onSecondaryContainer = Navy,
+    onSecondaryContainer = DeepGreen,
     tertiary = Teal,
     onTertiary = Color.White,
     tertiaryContainer = Lime,
-    onTertiaryContainer = Navy,
+    onTertiaryContainer = DeepGreen,
     background = LightBackground,
     onBackground = LightOnSurface,
     surface = LightBackground,
     onSurface = LightOnSurface,
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightOnSurfaceVariant,
-    surfaceTint = Blue,
+    surfaceTint = DarkTeal,
     outline = LightOutline,
     outlineVariant = LightSurfaceVariant,
     surfaceBright = LightBackground,
@@ -70,6 +75,15 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = DarkSurfaceContainerHighest,
 )
 
+// Bolder titles and rounder cards than the Material defaults
+private val DefaultTypography = Typography()
+private val NoWasteTypography = DefaultTypography.copy(
+    headlineSmall = DefaultTypography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+    titleLarge = DefaultTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
+    titleMedium = DefaultTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+)
+private val NoWasteShapes = Shapes(medium = RoundedCornerShape(16.dp))
+
 @Composable
 fun NoWasteTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -77,6 +91,8 @@ fun NoWasteTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
+        typography = NoWasteTypography,
+        shapes = NoWasteShapes,
         content = content,
     )
 }

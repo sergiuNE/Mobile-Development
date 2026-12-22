@@ -28,9 +28,9 @@ Voorstel, samen te bevestigen. Beide teamleden moeten alle code kunnen uitleggen
 - [x] Bestellingen offline via Room, annuleren (K10, K11)
 - [x] Favorieten in Room (K12)
 - [x] Extra: bespaard bedrag in Bestellingen (som van `originalValue - price` over de opgehaalde reservaties)
-- [ ] Extra: knop "Directions" op het pakketdetail die een `geo:`-intent opent in een kaartapp
-- [ ] Extra: lokale herinnering ± 30 min voor `pickupStart` van een actieve reservatie (permissie `POST_NOTIFICATIONS`)
-- [ ] Extra: UI-polish en de app mooier maken waar dat beter kan
+- [x] Extra: knop "Directions" op het pakketdetail die een `geo:`-intent opent in een kaartapp
+- [x] Extra: lokale herinnering ± 30 min voor `pickupStart` van een actieve reservatie (permissie `POST_NOTIFICATIONS`)
+- [x] Extra: UI-polish en de app mooier maken waar dat beter kan
 
 **Samen:**
 - [x] Projectopzet: Compose, Navigation, MVVM-structuur
@@ -207,3 +207,13 @@ Noteer na elk overleg met de docent wat af is en wat gepland is.
 - [x] Een reservatie bewaart nu ook `price` en `originalValue` uit het pakket; oudere reservaties zonder die velden tellen als 0
 - [x] Room: `AppDatabase` versie 4 (`CachedReservation` met `price` en `originalValue`); de cache wordt opnieuw opgebouwd uit Firestore
 - [x] Unit tests voor het bespaard bedrag (4 nieuwe tests)
+
+*22/12*
+- [x] Extra: knop "Directions" op het pakketdetail: opent de winkel met een `geo:`-intent in de kaartapp van het toestel. Zonder kaartapp volgt een melding
+- [x] Extra: herinnering ± 30 minuten voor `pickupStart` van een actieve reservatie (`data/reminder`). Een niet-exact alarm (`AlarmManager.setWindow`, 35 tot 25 minuten vooraf) volstaat, zonder extra permissie voor exacte alarmen. In diepe slaapstand kan Android de melding later tonen. De alarmen volgen de reservaties in Room: annuleren of ophalen verwijdert de herinnering, en na een herstart van het toestel worden ze opnieuw gepland. Een tik op de melding opent Bestellingen met de ophaalcode
+- [x] `POST_NOTIFICATIONS` wordt pas gevraagd na uitleg en een tik op "Remind me", op het scherm na het reserveren. Definitief geweigerd: knop naar de instellingen. Begint het ophalen binnen 35 minuten, dan is er geen herinnering
+- [x] De reservaties synchroniseren nu op elk tabblad van de klant (`OrdersViewModel` in `CustomerHome`), zodat de herinneringen ook kloppen als Bestellingen niet geopend wordt
+- [x] Extra: UI-polish: witte kaarten met schaduw en rondere hoeken, vettere titels, kortingspercentage op de foto van een pakket, status als gekleurd label, ophaalcode en QR-code naast elkaar in Bestellingen, lege lijsten met icoon en uitleg, snellere schermovergangen (200 ms in plaats van 700 ms), geanimeerde lijsten en een leesbaar logo in dark mode. Ook toegepast op Mijn pakketten van de handelaar
+- [x] Light mode: knoppen, titels, prijzen en iconen zijn groen (`#1F7A5C`) in plaats van blauw, zoals in dark mode (zie `UI/UI.md`)
+- [x] Unit tests voor het moment van de herinnering en het kortingspercentage (3 nieuwe tests, 60 in totaal); `./gradlew assembleDebug testDebugUnitTest lintDebug` slaagt
+- [x] Klantkant getest op een toestel (OnePlus, Android 16): route in Google Maps, reserveren met herinnering, annuleren verwijdert het alarm, Bestellingen, favorieten, zoeken zonder resultaat, rotatie, light en dark mode. Koude start ± 0,6 s; scrollen in Ontdekken: 401 frames, 2,5 % janky, 90e percentiel 12 ms (debug-build)

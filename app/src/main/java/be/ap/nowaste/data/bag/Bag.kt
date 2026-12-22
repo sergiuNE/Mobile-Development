@@ -1,5 +1,6 @@
 package be.ap.nowaste.data.bag
 
+import kotlin.math.roundToInt
 import org.osmdroid.util.GeoPoint
 
 /** A surprise bag, as stored in bags/{bagId}. Times are epoch milliseconds. */
@@ -22,6 +23,10 @@ data class Bag(
 ) {
     /** K3: still at least 1 left and the pickup window has not passed yet. */
     fun isAvailable(now: Long): Boolean = active && quantityLeft > 0 && pickupEnd > now
+
+    /** How much cheaper than the original value, in percent. 0 without a discount. */
+    val discountPercent: Int
+        get() = if (originalValue > price) ((1 - price / originalValue) * 100).roundToInt() else 0
 
     /** K8: at least 1 and at most what is left, and only while the bag is available. */
     fun canReserve(quantity: Int, now: Long): Boolean = isAvailable(now) && quantity in 1..quantityLeft

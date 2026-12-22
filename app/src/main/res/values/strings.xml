@@ -17,6 +17,7 @@
     <string name="discover_approximate">Using your approximate location.</string>
     <string name="discover_error_city_offline">No internet: your town could not be looked up.</string>
     <string name="discover_error_city">Your town could not be looked up.</string>
+    <string name="discover_no_bags_title">No bags found</string>
     <string name="discover_no_bags">No bags available right now. Check back later.</string>
     <string name="discover_no_bags_filtered">No bags match your filters. Try another distance or category.</string>
     <string name="discover_no_bags_search">No bags match your search. Try another word or clear the search.</string>
@@ -65,7 +66,20 @@
     <string name="reserved_instructions">Show this code in the store between %1$s and %2$s.</string>
     <string name="reserved_done">Done</string>
 
-    <string name="orders_empty">No orders yet. Reserve a bag in Discover and it will show up here.</string>
+    <string name="bag_detail_directions">Directions</string>
+    <string name="bag_detail_no_map_app">No map app found on this phone.</string>
+    <string name="bag_discount">-%1$d%%</string>
+
+    <string name="reminder_channel">Pickup reminders</string>
+    <string name="reminder_title">Almost time to pick up your bag</string>
+    <string name="reminder_text">%1$s at %2$s, between %3$s and %4$s. Tap for your pickup code.</string>
+    <string name="reminder_planned">You get a reminder about 30 minutes before the pickup starts.</string>
+    <string name="reminder_offer">Get a reminder about 30 minutes before the pickup starts?</string>
+    <string name="reminder_blocked">Notifications are turned off for NoWaste. Allow them in the settings to get a reminder.</string>
+    <string name="reminder_allow">Remind me</string>
+
+    <string name="orders_empty_title">No orders yet</string>
+    <string name="orders_empty_hint">Reserve a bag in Discover and it will show up here.</string>
     <string name="orders_active">Active</string>
     <string name="orders_past">Past</string>
     <string name="orders_money_saved">You saved %1$s so far</string>

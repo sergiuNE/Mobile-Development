@@ -12,10 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -113,7 +112,7 @@ private fun MapStatus(state: DiscoverUiState, onRetry: () -> Unit) {
 
 @Composable
 private fun SelectedStoreCard(store: StoreOnMap, onView: () -> Unit, modifier: Modifier) {
-    Card(modifier = modifier, shape = RoundedCornerShape(16.dp)) {
+    ElevatedCard(modifier = modifier) {
         Row(
             modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -142,7 +141,7 @@ internal fun StoreBagsSheet(
     isLoading: Boolean = false,
     @StringRes emptyMessage: Int = R.string.store_bags_empty,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Text(
             storeName,
             style = MaterialTheme.typography.titleLarge,

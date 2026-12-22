@@ -23,8 +23,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
+import be.ap.nowaste.ui.StatusPill
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -166,7 +167,7 @@ private fun BagsList(state: MyBagsUiState, viewModel: MyBagsViewModel, onEditBag
 /** Extra: bags sold and collected this week and the revenue, read from the reservations. */
 @Composable
 private fun WeekStatsCard(state: MyBagsUiState, modifier: Modifier) {
-    Card(modifier = modifier) {
+    ElevatedCard(modifier = modifier) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.bags_stats_title), style = MaterialTheme.typography.titleSmall)
             Row {
@@ -194,7 +195,7 @@ private fun MerchantBagCard(
     onEdit: () -> Unit,
     modifier: Modifier,
 ) {
-    Card(modifier = modifier) {
+    ElevatedCard(modifier = modifier) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BagThumbnail(bag.photo, Modifier.size(80.dp))
@@ -245,16 +246,7 @@ private fun BagStatus(bag: MerchantBagItem) {
         bag.quantityLeft == 0 -> R.string.bags_status_sold_out
         else -> return
     }
-    Text(
-        stringResource(status),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier
-            .padding(top = 2.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    )
+    StatusPill(stringResource(status), Modifier.padding(top = 2.dp))
 }
 
 @Composable

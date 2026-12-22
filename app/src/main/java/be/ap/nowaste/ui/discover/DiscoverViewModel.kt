@@ -46,8 +46,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Currency
 import java.util.concurrent.ConcurrentHashMap
 
-// Thumbnails in the list are 72 dp: about 200 px is sharp enough on most screens
-private const val THUMBNAIL_SIZE_PX = 200
+// Thumbnails in the list are 88 dp: about 250 px is sharp enough on most screens
+private const val THUMBNAIL_SIZE_PX = 250
 // Expired bags have to leave the list, also when nothing changes in Firestore
 private const val CLOCK_TICK_MS = 60_000L
 
@@ -75,6 +75,7 @@ data class BagListItem(
     /** Unformatted values, for sorting. */
     val priceValue: Double,
     val pickupStartMillis: Long,
+    val discountPercent: Int = 0,
 )
 
 /** Extra: order of the Discover list. Distance is the default (K3). */
@@ -289,6 +290,7 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
         photo = photoOf(bag),
         priceValue = bag.price,
         pickupStartMillis = bag.pickupStart,
+        discountPercent = bag.discountPercent,
     )
 
     private fun photoOf(bag: Bag): ImageBitmap? {

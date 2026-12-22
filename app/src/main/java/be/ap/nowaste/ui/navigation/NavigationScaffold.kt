@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 
+/** Shorter than the default of 700 ms, so changing screens feels quick. */
+const val SCREEN_FADE_MS = 200
+
 /** A tab of the customer or merchant home. */
 data class NavigationTab(
     @StringRes val label: Int,

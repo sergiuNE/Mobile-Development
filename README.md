@@ -17,7 +17,7 @@ Gebouwd met Kotlin, Jetpack Compose, Firebase, Room en OSMDroid.
 | Naam | Rol |
 |---|---|
 | Neagu Sergiu | Account en handelaar (A1–A4, H1–H7). Extra's voor klant en handelaar: zoeken en sorteren in Ontdekken, QR-code voor de ophaalcode, statistieken voor de handelaar, profielscherm met thema en standaard afstand. Robuustheid (G1–G3) en demovideo |
-| Laurens Rombout | Klant (K1–K12). Extra: bespaard bedrag in Bestellingen |
+| Laurens Rombout | Klant (K1–K12). Extra's: bespaard bedrag in Bestellingen, routeknop op het pakketdetail, herinnering voor het ophalen en UI-polish |
 
 ## Installatie
 
@@ -57,7 +57,7 @@ $adb="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"; $pw=((Select-String
 | `app/src/main/java/be/ap/nowaste/ui/theme` | Kleuren en Material-thema (light en dark) |
 | `app/src/main/java/be/ap/nowaste/ui/navigation` | Routes en bottom navigation |
 | `app/src/main/java/be/ap/nowaste/ui/<scherm>` | Per scherm de composable en de ViewModel |
-| `app/src/main/java/be/ap/nowaste/data` | Repositories voor Firebase, Room, Nominatim, locatie en voorkeuren (`settings`) |
+| `app/src/main/java/be/ap/nowaste/data` | Repositories voor Firebase, Room, Nominatim, locatie en voorkeuren (`settings`), en de herinneringen (`reminder`) |
 | `gradle/libs.versions.toml` | Versies van alle dependencies |
 
 Created by Neagu Sergiu!\
