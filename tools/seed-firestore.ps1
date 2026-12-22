@@ -135,15 +135,15 @@ $stores = @(
         Key = 'bakery'; Name = 'Bakkerij De Korenaar'; Category = 'bakery'; DLat = 0.003; DLon = 0.004
         Street = 'Lange Nieuwstraat 12'; Postcode = '2000'; City = 'Antwerpen'; Color = '#B7791F'
         Bags = @(
-            @{ Title = 'Bread and pastries'; Description = 'A mix of bread, croissants and a sweet surprise from today.'; Price = 3.99; Original = 12.00; Total = 5; Left = 3; Start = 0; End = 8 },
-            @{ Title = 'Sweet treats'; Description = 'Cakes and pastries that did not sell today.'; Price = 4.50; Original = 14.00; Total = 3; Left = 1; Start = 1; End = 9 }
+            @{ Title = 'Bread and pastries'; Description = 'A mix of bread, croissants and a sweet surprise from today.'; Price = 3.99; Original = 12.00; Total = 3; Left = 3; Start = 0; End = 8 },
+            @{ Title = 'Sweet treats'; Description = 'Cakes and pastries that did not sell today.'; Price = 4.50; Original = 14.00; Total = 1; Left = 1; Start = 1; End = 9 }
         )
     },
     @{
         Key = 'supermarket'; Name = 'Buurtsuper Zuid'; Category = 'supermarket'; DLat = -0.012; DLon = -0.008
         Street = 'Brederodestraat 80'; Postcode = '2018'; City = 'Antwerpen'; Color = '#2F855A'
         Bags = @(
-            @{ Title = 'Groceries bag'; Description = 'Fruit, vegetables and dairy close to their best-before date.'; Price = 5.99; Original = 18.00; Total = 8; Left = 6; Start = 0; End = 8 },
+            @{ Title = 'Groceries bag'; Description = 'Fruit, vegetables and dairy close to their best-before date.'; Price = 5.99; Original = 18.00; Total = 6; Left = 6; Start = 0; End = 8 },
             @{ Title = 'Sold out bag (hidden)'; Description = 'Test: quantityLeft is 0, must not be shown.'; Price = 4.99; Original = 15.00; Total = 4; Left = 0; Start = 0; End = 8 }
         )
     },
@@ -151,7 +151,7 @@ $stores = @(
         Key = 'restaurant'; Name = 'Trattoria Sole'; Category = 'restaurant'; DLat = 0.006; DLon = -0.010
         Street = 'Hoogstraat 33'; Postcode = '2000'; City = 'Antwerpen'; Color = '#C53030'
         Bags = @(
-            @{ Title = 'Pasta dinner'; Description = 'Two portions of fresh pasta with sauce of the day.'; Price = 6.50; Original = 22.00; Total = 4; Left = 2; Start = 2; End = 10 },
+            @{ Title = 'Pasta dinner'; Description = 'Two portions of fresh pasta with sauce of the day.'; Price = 6.50; Original = 22.00; Total = 2; Left = 2; Start = 2; End = 10 },
             @{ Title = 'Lunch leftovers (hidden)'; Description = 'Test: pickup window is over, must not be shown.'; Price = 4.00; Original = 12.00; Total = 3; Left = 3; Start = -3; End = -1 }
         )
     },
@@ -159,7 +159,7 @@ $stores = @(
         Key = 'cafe'; Name = 'Koffiebar Bonen'; Category = 'cafe'; DLat = -0.004; DLon = 0.012
         Street = 'Kammenstraat 5'; Postcode = '2000'; City = 'Antwerpen'; Color = '#6B4423'
         Bags = @(
-            @{ Title = 'Sandwiches and cake'; Description = 'Sandwiches from lunch and a slice of cake.'; Price = 3.50; Original = 10.50; Total = 6; Left = 4; Start = 0; End = 8 }
+            @{ Title = 'Sandwiches and cake'; Description = 'Sandwiches from lunch and a slice of cake.'; Price = 3.50; Original = 10.50; Total = 4; Left = 4; Start = 0; End = 8 }
         )
     },
     @{
@@ -181,7 +181,7 @@ $stores = @(
         Key = 'supermarket2'; Name = 'Versmarkt Noord'; Category = 'supermarket'; DLat = 0.020; DLon = 0.006
         Street = 'Italielei 120'; Postcode = '2000'; City = 'Antwerpen'; Color = '#276749'
         Bags = @(
-            @{ Title = 'Dairy and cheese'; Description = 'Yoghurt, milk and cheese with a short best-before date.'; Price = 4.99; Original = 16.00; Total = 5; Left = 2; Start = 1; End = 8 },
+            @{ Title = 'Dairy and cheese'; Description = 'Yoghurt, milk and cheese with a short best-before date.'; Price = 4.99; Original = 16.00; Total = 2; Left = 2; Start = 1; End = 8 },
             @{ Title = 'Fruit basket'; Description = 'Apples, bananas and whatever else is ripe today.'; Price = 3.49; Original = 11.00; Total = 6; Left = 6; Start = 0; End = 8 }
         )
     },
@@ -196,7 +196,7 @@ $stores = @(
         Key = 'cafe2'; Name = 'Tearoom Het Park'; Category = 'cafe'; DLat = -0.020; DLon = 0.025
         Street = 'Lange Lozanastraat 40'; Postcode = '2018'; City = 'Antwerpen'; Color = '#975A16'
         Bags = @(
-            @{ Title = 'Afternoon tea bag'; Description = 'Scones, cookies and a piece of pie.'; Price = 4.00; Original = 12.50; Total = 4; Left = 1; Start = 1; End = 8 }
+            @{ Title = 'Afternoon tea bag'; Description = 'Scones, cookies and a piece of pie.'; Price = 4.00; Original = 12.50; Total = 1; Left = 1; Start = 1; End = 8 }
         )
     },
     @{
