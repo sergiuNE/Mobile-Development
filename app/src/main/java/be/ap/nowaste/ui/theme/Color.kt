@@ -5,17 +5,14 @@ import androidx.compose.ui.graphics.Color
 // Brand palette, see UI/UI.md. No purple anywhere.
 val Lime = Color(0xFFD9ED92)
 val LightGreen = Color(0xFFB5E48C)
-val Green = Color(0xFF99D98C)
 val Emerald = Color(0xFF76C893)
 val Teal = Color(0xFF52B69A)
-val Cyan = Color(0xFF34A0A4)
-val Ocean = Color(0xFF168AAD)
 val Blue = Color(0xFF1A759F)
 val DeepBlue = Color(0xFF1E6091)
 val Navy = Color(0xFF184E77)
 
 // Darker shades of Teal for light mode: the palette greens are too light to read on white
-val DarkTeal = Color(0xFF1F7A5C)
+val DarkTeal = Color(0xFF1D7457)
 val DeepGreen = Color(0xFF0B3D2C)
 val PaleGreen = Color(0xFFCDEBDC)
 

@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -41,15 +40,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
 import be.ap.nowaste.data.bag.formatMinutes
-import be.ap.nowaste.ui.auth.AuthTextField
-import be.ap.nowaste.ui.auth.FormMessage
-import be.ap.nowaste.ui.auth.LoadingButton
+import be.ap.nowaste.ui.BagPhoto
+import be.ap.nowaste.ui.MessageWithAction
+import be.ap.nowaste.ui.FormTextField
+import be.ap.nowaste.ui.FormMessage
+import be.ap.nowaste.ui.LoadingButton
 import kotlinx.coroutines.Dispatchers
 import java.time.LocalTime
 
@@ -67,14 +67,7 @@ fun BagFormScreen(onDone: () -> Unit, modifier: Modifier = Modifier, viewModel: 
 
     when {
         state.isLoading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        state.loadError != null -> Column(
-            modifier = modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(stringResource(state.loadError!!), textAlign = TextAlign.Center)
-            Button(onClick = viewModel::retryLoad) { Text(stringResource(R.string.retry)) }
-        }
+        state.loadError != null -> MessageWithAction(state.loadError!!, onAction = viewModel::retryLoad, modifier)
         else -> BagForm(state, viewModel, modifier)
     }
 }
@@ -100,7 +93,7 @@ private fun BagForm(state: BagFormUiState, viewModel: BagFormViewModel, modifier
 
             PhotoPicker(state, enabled, viewModel)
 
-            AuthTextField(
+            FormTextField(
                 value = state.title,
                 onValueChange = viewModel::onTitleChange,
                 label = R.string.bag_title,
@@ -120,7 +113,7 @@ private fun BagForm(state: BagFormUiState, viewModel: BagFormViewModel, modifier
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(modifier = Modifier.weight(1f)) {
-                    AuthTextField(
+                    FormTextField(
                         value = state.price,
                         onValueChange = viewModel::onPriceChange,
                         label = R.string.bag_price,
@@ -130,7 +123,7 @@ private fun BagForm(state: BagFormUiState, viewModel: BagFormViewModel, modifier
                     )
                 }
                 Box(modifier = Modifier.weight(1f)) {
-                    AuthTextField(
+                    FormTextField(
                         value = state.originalValue,
                         onValueChange = viewModel::onOriginalValueChange,
                         label = R.string.bag_original_value,
@@ -140,7 +133,7 @@ private fun BagForm(state: BagFormUiState, viewModel: BagFormViewModel, modifier
                     )
                 }
             }
-            AuthTextField(
+            FormTextField(
                 value = state.quantity,
                 onValueChange = viewModel::onQuantityChange,
                 label = R.string.bag_quantity,
@@ -187,7 +180,7 @@ private fun PhotoPicker(state: BagFormUiState, enabled: Boolean, viewModel: BagF
 
     Box(contentAlignment = Alignment.Center) {
         // Fixed height: in landscape a 16:9 photo would fill the whole screen
-        BagThumbnail(state.photo, Modifier.fillMaxWidth().height(200.dp))
+        BagPhoto(state.photo, Modifier.fillMaxWidth().height(200.dp))
         if (state.isProcessingPhoto) CircularProgressIndicator()
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

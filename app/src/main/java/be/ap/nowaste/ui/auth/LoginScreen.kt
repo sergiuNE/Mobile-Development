@@ -13,6 +13,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
 import be.ap.nowaste.data.auth.UserRole
+import be.ap.nowaste.ui.FormMessage
+import be.ap.nowaste.ui.FormTextField
+import be.ap.nowaste.ui.LoadingButton
 import kotlinx.coroutines.Dispatchers
 
 @Composable
@@ -31,7 +34,7 @@ fun LoginScreen(
     AuthLayout {
         Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineSmall)
 
-        AuthTextField(
+        FormTextField(
             value = state.email,
             onValueChange = viewModel::onEmailChange,
             label = R.string.auth_email,
@@ -39,7 +42,7 @@ fun LoginScreen(
             enabled = !state.isLoading,
             keyboardType = KeyboardType.Email,
         )
-        AuthTextField(
+        FormTextField(
             value = state.password,
             onValueChange = viewModel::onPasswordChange,
             label = R.string.auth_password,

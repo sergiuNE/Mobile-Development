@@ -2,6 +2,8 @@ package be.ap.nowaste.data.auth
 
 enum class AuthError {
     INVALID_CREDENTIALS,
+    INVALID_EMAIL,
+    TOO_MANY_REQUESTS,
     EMAIL_IN_USE,
     WEAK_PASSWORD,
     NO_INTERNET,

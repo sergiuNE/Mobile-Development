@@ -8,10 +8,10 @@ import be.ap.nowaste.R
 import be.ap.nowaste.data.geocoding.GeocodingRepository
 import be.ap.nowaste.data.isOnline
 import be.ap.nowaste.data.local.AppDatabase
+import be.ap.nowaste.data.location.Coordinates
 import be.ap.nowaste.data.store.StoreCategory
 import be.ap.nowaste.data.store.StoreRepository
-import be.ap.nowaste.ui.map.Coordinates
-import com.google.firebase.firestore.FirebaseFirestoreException
+import be.ap.nowaste.ui.toMessageRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,18 +82,15 @@ class MyStoreViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val offline = e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE
-                _uiState.update {
-                    it.copy(isLoading = false, loadError = if (offline) R.string.error_no_internet else R.string.error_unknown)
-                }
+                _uiState.update { it.copy(isLoading = false, loadError = e.toMessageRes()) }
             }
         }
     }
 
-    fun onNameChange(name: String) = _uiState.update { it.copy(name = name, nameError = null, infoMessage = null) }
+    fun onNameChange(name: String) = _uiState.update { it.copy(name = name, nameError = null, errorMessage = null, infoMessage = null) }
 
     fun onCategoryChange(category: StoreCategory) =
-        _uiState.update { it.copy(category = category, categoryError = null, infoMessage = null) }
+        _uiState.update { it.copy(category = category, categoryError = null, errorMessage = null, infoMessage = null) }
 
     // Typing the address yourself solves a failed lookup, so its error disappears too
     fun onStreetChange(street: String) =
@@ -107,6 +104,8 @@ class MyStoreViewModel(application: Application) : AndroidViewModel(application)
 
     /** Called when the pin is placed or released after dragging, never while dragging (Nominatim usage policy). */
     fun onLocationPicked(location: Coordinates) {
+        // The pin that is being saved must stay the pin on the screen
+        if (_uiState.value.isSaving) return
         // Clear the old address: if the lookup fails, it must not be saved with the new location
         _uiState.update {
             it.copy(
@@ -159,12 +158,19 @@ class MyStoreViewModel(application: Application) : AndroidViewModel(application)
             if (state.street.isBlank() || state.postcode.isBlank() || state.city.isBlank()) R.string.store_error_address_required else null
         if (nameError != null || categoryError != null || locationError != null || addressError != null) {
             _uiState.update {
-                it.copy(nameError = nameError, categoryError = categoryError, locationError = locationError, addressError = addressError)
+                it.copy(
+                    nameError = nameError,
+                    categoryError = categoryError,
+                    locationError = locationError,
+                    addressError = addressError,
+                    // Next to the button: the field with the error may be off screen
+                    errorMessage = R.string.form_check_fields,
+                )
             }
             return
         }
         if (!getApplication<Application>().isOnline()) {
-            _uiState.update { it.copy(errorMessage = R.string.error_no_internet) }
+            _uiState.update { it.copy(errorMessage = R.string.error_no_internet, infoMessage = null) }
             return
         }
 
@@ -185,7 +191,7 @@ class MyStoreViewModel(application: Application) : AndroidViewModel(application)
                 }
                 _uiState.update {
                     if (saved == null) {
-                        it.copy(isSaving = false, errorMessage = R.string.error_no_internet)
+                        it.copy(isSaving = false, errorMessage = R.string.store_save_slow)
                     } else {
                         it.copy(isSaving = false, hasStore = true, infoMessage = R.string.store_saved)
                     }
@@ -193,7 +199,7 @@ class MyStoreViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(isSaving = false, errorMessage = R.string.error_unknown) }
+                _uiState.update { it.copy(isSaving = false, errorMessage = e.toMessageRes()) }
             }
         }
     }

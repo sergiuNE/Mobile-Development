@@ -15,6 +15,9 @@ private const val WINDOW_LENGTH_MS = 10 * 60_000L
 /** Epoch milliseconds from which the reminder may appear, or null when it is too late (or useless) to plan one. */
 fun reminderTime(pickupStart: Long, now: Long): Long? = (pickupStart - WINDOW_START_BEFORE_PICKUP_MS).takeIf { it > now }
 
+/** True between the planned time and the pickup: too late for an alarm, still useful to show right away. */
+fun isReminderDue(pickupStart: Long, now: Long): Boolean = pickupStart > now && reminderTime(pickupStart, now) == null
+
 /**
  * Extra: a local notification about 30 minutes before the pickup starts. An inexact alarm is enough for that,
  * and unlike an exact one it needs no special permission.

@@ -106,7 +106,7 @@
     <string name="location_choose_on_map">Choose on map</string>
     <string name="location_finding">Finding your location…</string>
     <string name="location_pick_title">Choose your location</string>
-    <string name="location_pick_hint">Tap the map to place the pin, or drag the pin to move it.</string>
+    <string name="location_pick_hint">Tap the map to place the pin, or hold the pin and drag it.</string>
     <string name="location_confirm">Use this location</string>
     <string name="location_denied">Without access to your location, choose a location on the map.</string>
     <string name="location_permanently_denied">Location access is turned off for NoWaste. Allow it in the app settings, or choose a location on the map.</string>
@@ -133,6 +133,7 @@
     <string name="cancel">Cancel</string>
     <string name="error_no_internet">No internet connection. Check your connection and try again.</string>
     <string name="error_unknown">Something went wrong. Please try again.</string>
+    <string name="form_check_fields">Not saved yet: check the fields marked in red.</string>
     <string name="error_slow_connection">The connection is slow. Your change will be saved as soon as the connection is back.</string>
 
     <string name="auth_name">Name</string>
@@ -158,6 +159,7 @@
     <string name="auth_error_role_required">Choose customer or merchant.</string>
     <string name="auth_error_reset_needs_email">Enter your email address first.</string>
     <string name="auth_error_invalid_credentials">Wrong email or password.</string>
+    <string name="auth_error_too_many_requests">Too many attempts. Wait a few minutes and try again.</string>
     <string name="auth_error_email_in_use">This email address is already in use.</string>
     <string name="auth_error_weak_password">Use at least 6 characters.</string>
     <string name="auth_error_profile_missing">Your profile could not be found. Please sign up again.</string>
@@ -168,7 +170,7 @@
     <string name="store_name">Store name</string>
     <string name="store_category">Category</string>
     <string name="store_location">Location</string>
-    <string name="store_location_hint">Tap the map to place the pin, or drag the pin to move it.</string>
+    <string name="store_location_hint">Tap the map to place the pin, or hold the pin and drag it.</string>
     <string name="store_address">Address</string>
     <string name="store_address_hint">Filled in automatically from the pin. You can still change it.</string>
     <string name="store_street">Street and number</string>
@@ -251,6 +253,10 @@
     <string name="bag_error_photo_required">Add a photo of the bag.</string>
     <string name="bag_error_photo_unreadable">This photo could not be read. Try another one.</string>
     <string name="bag_error_no_camera">No camera app found. Choose a photo from the gallery.</string>
+    <string name="bag_error_pickup_locked">Customers already reserved this bag, so the pickup window can\'t change anymore.</string>
+    <string name="bags_collect_slow">The connection is slow. The order may already be collected: check the code again before you try again.</string>
+    <string name="store_save_slow">The connection is slow. Your store may still be saved: check it before you try again.</string>
+    <string name="bag_error_save_slow">The connection is slow. Check My bags before you try again.</string>
     <string name="bag_error_below_reserved">Customers already reserved more bags than this. Choose a higher number.</string>
 
     <string name="category_bakery">Bakery</string>

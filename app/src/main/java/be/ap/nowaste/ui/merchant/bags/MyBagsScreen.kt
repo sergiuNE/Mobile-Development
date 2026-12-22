@@ -1,8 +1,6 @@
 package be.ap.nowaste.ui.merchant.bags
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,16 +37,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -57,14 +53,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
+import be.ap.nowaste.ui.BagPhoto
+import be.ap.nowaste.ui.MessageWithAction
+import be.ap.nowaste.ui.OfflineNote
 import be.ap.nowaste.ui.StatusPill
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 /** "My bags" (H5): own bags with their reservations in realtime, pickup code check (H6), edit and offline (H7). */
 @Composable
@@ -95,15 +91,16 @@ fun MyBagsScreen(
     Box(modifier = modifier.fillMaxSize()) {
         when {
             state.isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-            state.loadError != null -> CenteredMessage(state.loadError!!, R.string.retry, viewModel::load)
-            !state.hasStore -> CenteredMessage(R.string.bags_no_store, R.string.bags_go_to_store, onSetUpStore)
+            state.loadError != null -> MessageWithAction(state.loadError!!, onAction = viewModel::load)
+            !state.hasStore -> MessageWithAction(R.string.bags_no_store, onAction = onSetUpStore, action = R.string.bags_go_to_store)
             else -> BagsList(state, viewModel, onEditBag)
         }
 
         if (!state.isLoading && state.loadError == null && state.hasStore) {
             ExtendedFloatingActionButton(
                 onClick = onNewBag,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                // Named on the icon: this button hides its text from TalkBack
+                icon = { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.bags_new)) },
                 text = { Text(stringResource(R.string.bags_new)) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
@@ -115,18 +112,6 @@ fun MyBagsScreen(
 }
 
 @Composable
-private fun CenteredMessage(@StringRes message: Int, @StringRes action: Int, onAction: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(message), textAlign = TextAlign.Center)
-        Button(onClick = onAction) { Text(stringResource(action)) }
-    }
-}
-
-@Composable
 private fun BagsList(state: MyBagsUiState, viewModel: MyBagsViewModel, onEditBag: (String) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -135,6 +120,7 @@ private fun BagsList(state: MyBagsUiState, viewModel: MyBagsViewModel, onEditBag
         // Room at the bottom, so the button never covers the last bag
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
     ) {
+        if (state.isOffline) item { OfflineNote() }
         item { WeekStatsCard(state, Modifier.widthIn(max = 600.dp).fillMaxWidth()) }
         item {
             OutlinedButton(onClick = viewModel::openCodeDialog, modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
@@ -182,7 +168,7 @@ private fun WeekStatsCard(state: MyBagsUiState, modifier: Modifier) {
 @Composable
 private fun StatValue(value: String, @StringRes label: Int, modifier: Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
         Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -198,7 +184,7 @@ private fun MerchantBagCard(
     ElevatedCard(modifier = modifier) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BagThumbnail(bag.photo, Modifier.size(80.dp))
+                BagPhoto(bag.photo, Modifier.size(80.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(bag.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -224,11 +210,17 @@ private fun MerchantBagCard(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.bags_online), style = MaterialTheme.typography.labelLarge)
+                val online = stringResource(R.string.bags_online)
+                Text(online, style = MaterialTheme.typography.labelLarge)
                 if (isUpdating) {
                     CircularProgressIndicator(modifier = Modifier.padding(start = 12.dp).size(20.dp), strokeWidth = 2.dp)
                 } else {
-                    Switch(checked = bag.active, onCheckedChange = onActiveChange, modifier = Modifier.padding(start = 8.dp))
+                    Switch(
+                        checked = bag.active,
+                        onCheckedChange = onActiveChange,
+                        // For TalkBack: without it the switch has no name
+                        modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = online },
+                    )
                 }
                 Box(modifier = Modifier.weight(1f))
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.bags_edit)) }
@@ -249,24 +241,11 @@ private fun BagStatus(bag: MerchantBagItem) {
     StatusPill(stringResource(status), Modifier.padding(top = 2.dp))
 }
 
-@Composable
-internal fun BagThumbnail(photo: ImageBitmap?, modifier: Modifier = Modifier) {
-    val shaped = modifier.clip(RoundedCornerShape(12.dp))
-    if (photo != null) {
-        Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = shaped)
-    } else {
-        Box(shaped.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 /** H6: the customer shows the pickup code, the merchant checks it and marks the reservation as collected. */
 @Composable
 private fun PickupCodeDialog(state: MyBagsUiState, viewModel: MyBagsViewModel) {
     val found = state.foundReservation
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     // Google Code Scanner shows its own camera screen, so the app needs no camera permission
     val scanner = remember(context) {
         GmsBarcodeScanning.getClient(
@@ -274,25 +253,14 @@ private fun PickupCodeDialog(state: MyBagsUiState, viewModel: MyBagsViewModel) {
             GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
         )
     }
-    val scan: () -> Unit = {
-        scope.launch {
-            try {
-                viewModel.onCodeScanned(scanner.startScan().await().rawValue.orEmpty())
-            } catch (e: CancellationException) {
-                // Also when the merchant closes the scanner: nothing to do
-                throw e
-            } catch (e: Exception) {
-                viewModel.onScanFailed()
-            }
-        }
-    }
     AlertDialog(
         onDismissRequest = viewModel::closeCodeDialog,
         title = { Text(stringResource(R.string.bags_check_code)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Scrolls: in landscape with the keyboard open it does not fit
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.bags_code_hint), style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = scan, enabled = !state.isMarkingCollected, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { viewModel.scanCode(scanner) }, enabled = !state.isMarkingCollected, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.bags_scan_qr))
                 }
                 OutlinedTextField(
@@ -325,7 +293,7 @@ private fun PickupCodeDialog(state: MyBagsUiState, viewModel: MyBagsViewModel) {
             }
         },
         dismissButton = {
-            TextButton(onClick = viewModel::closeCodeDialog) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = viewModel::closeCodeDialog, enabled = !state.isMarkingCollected) { Text(stringResource(R.string.cancel)) }
         },
     )
 }

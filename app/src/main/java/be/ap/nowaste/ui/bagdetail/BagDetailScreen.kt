@@ -3,8 +3,6 @@ package be.ap.nowaste.ui.bagdetail
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +23,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,9 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -60,10 +55,12 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
+import be.ap.nowaste.data.location.Coordinates
+import be.ap.nowaste.ui.BagPhoto
 import be.ap.nowaste.ui.DiscountBadge
+import be.ap.nowaste.ui.MessageWithAction
 import be.ap.nowaste.ui.PickupQrCode
-import be.ap.nowaste.ui.auth.FormMessage
-import be.ap.nowaste.ui.map.Coordinates
+import be.ap.nowaste.ui.FormMessage
 import be.ap.nowaste.ui.map.StoreLocationMap
 
 /** K7: everything about one bag. K8: choose a quantity and reserve. K9: then the pickup code. */
@@ -75,7 +72,7 @@ fun BagDetailScreen(onDone: () -> Unit, viewModel: BagDetailViewModel = viewMode
     when {
         state.pickupCode != null && bag != null -> Reserved(state.pickupCode!!, bag, state.reservedQuantity, state.hasReminder, onDone)
         state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        bag == null -> LoadError(state.loadError ?: R.string.error_unknown, onRetry = viewModel::retryLoad)
+        bag == null -> MessageWithAction(state.loadError ?: R.string.error_unknown, onAction = viewModel::retryLoad)
         else -> Details(state, bag, viewModel)
     }
 }
@@ -89,7 +86,7 @@ private fun Details(state: BagDetailUiState, bag: BagDetailItem, viewModel: BagD
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box {
-                Photo(state.photo)
+                BagPhoto(state.photo, Modifier.fillMaxWidth().height(200.dp))
                 DiscountBadge(bag.discountPercent, Modifier.align(Alignment.TopStart).padding(12.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -207,18 +204,6 @@ private fun ReserveBar(state: BagDetailUiState, bag: BagDetailItem, viewModel: B
     }
 }
 
-@Composable
-private fun Photo(photo: ImageBitmap?) {
-    val photoModifier = Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.medium)
-    if (photo != null) {
-        Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = photoModifier)
-    } else {
-        Box(photoModifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 /** K9: the code the customer shows in the store. */
 @Composable
 private fun Reserved(pickupCode: String, bag: BagDetailItem, quantity: Int, hasReminder: Boolean, onDone: () -> Unit) {
@@ -261,17 +246,5 @@ private fun Reserved(pickupCode: String, bag: BagDetailItem, quantity: Int, hasR
             if (hasReminder) ReminderCard()
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.reserved_done)) }
         }
-    }
-}
-
-@Composable
-private fun LoadError(message: Int, onRetry: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(message), textAlign = TextAlign.Center)
-        Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
     }
 }

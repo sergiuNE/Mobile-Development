@@ -1,6 +1,5 @@
 package be.ap.nowaste.data.bag
 
-import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
@@ -21,16 +20,23 @@ data class BagInput(
     val photoBase64: String,
 )
 
-/** "3,50" and "3.50" both give 3.5. Null for empty, negative, zero or not a number. Rounded to cents. */
+private val priceRegex = Regex("""\d{1,4}(\.\d*)?""")
+
+/** "3,50" and "3.50" both give 3.5. Null for empty, negative, zero, above 9999 or not a number. Rounded to cents. */
 fun parsePrice(text: String): Double? {
-    val value = text.trim().replace(',', '.').toBigDecimalOrNull() ?: return null
-    if (value <= BigDecimal.ZERO) return null
-    return value.setScale(2, RoundingMode.HALF_UP).toDouble()
+    val number = text.trim().replace(',', '.')
+    if (!priceRegex.matches(number)) return null
+    // Round first: 0.001 becomes 0, and a bag for free is not allowed
+    return number.toBigDecimal().setScale(2, RoundingMode.HALF_UP).toDouble().takeIf { it > 0 }
 }
 
 /** Epoch milliseconds of [minutes] after midnight on [day]. */
 fun epochMillisAt(minutes: Int, day: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): Long =
     ZonedDateTime.of(day, LocalTime.of(minutes / 60, minutes % 60), zone).toInstant().toEpochMilli()
+
+/** 00:00 of the day of an epoch milliseconds time, in [zone]. */
+fun startOfDay(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+    Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
 
 /** Minutes after midnight of an epoch milliseconds time, in [zone]. */
 fun minutesOfDay(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Int {
@@ -42,10 +48,20 @@ fun minutesOfDay(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Int 
 fun formatMinutes(minutes: Int): String = String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
 
 /**
- * Bags left after changing the total (H7): bags that are reserved already stay reserved.
+ * How many of the bags are reserved. Saving a bag always moves it to today, so for a bag of an earlier day this is
+ * 0: the merchant offers it again and the old reservations no longer count.
+ */
+fun reservedToday(total: Int, left: Int, pickupEnd: Long, startOfToday: Long): Int =
+    if (pickupEnd < startOfToday) 0 else total - left
+
+/**
+ * Bags left after changing the total (H7): bags that are [reserved] already stay reserved.
  * Null when the new total is lower than what customers already reserved.
  */
-fun quantityLeftAfterEdit(oldTotal: Int, oldLeft: Int, newTotal: Int): Int? {
-    val reserved = oldTotal - oldLeft
-    return if (newTotal < reserved) null else newTotal - reserved
-}
+fun quantityLeftAfterEdit(reserved: Int, newTotal: Int): Int? = if (newTotal < reserved) null else newTotal - reserved
+
+/** Bags left after a cancellation (K11). The merchant may have lowered the total, so never more than [total]. */
+fun quantityLeftAfterCancel(total: Int, left: Int, cancelled: Int): Int = minOf(left + cancelled, total)
+
+/** H7: customers with a reservation count on the pickup window, so it stays fixed until it is over. */
+fun isPickupWindowLocked(reserved: Int, pickupEnd: Long, now: Long): Boolean = reserved > 0 && pickupEnd > now

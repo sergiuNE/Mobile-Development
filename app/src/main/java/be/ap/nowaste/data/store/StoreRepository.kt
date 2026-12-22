@@ -6,6 +6,7 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.GeoPoint
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,7 @@ class StoreRepository(
             snapshot.documents.associate { it.id to (StoreCategory.fromValue(it.getString("category")) ?: StoreCategory.OTHER) }
         }
 
+    /** Also updates the name and location that were copied into the bags of this store, all in one batch. */
     suspend fun saveMyStore(
         name: String,
         category: StoreCategory,
@@ -42,18 +44,26 @@ class StoreRepository(
         city: String,
     ) {
         val document = myStoreDocument
+        val location = GeoPoint(latitude, longitude)
         val data = mapOf(
             "ownerId" to document.id,
             "name" to name,
             "category" to category.value,
-            "location" to GeoPoint(latitude, longitude),
+            "location" to location,
             "address" to formatAddress(street, postcode, city),
             "city" to city,
             // Extra fields, so the merchant can edit street and postcode separately
             "street" to street,
             "postcode" to postcode,
         )
-        document.set(data).await()
+        // From the server: the cache may miss bags, and those would keep the old name and location
+        val bags = firestore.collection("bags").whereEqualTo("storeId", document.id).get(Source.SERVER).await()
+        firestore.runBatch { batch ->
+            batch.set(document, data)
+            bags.documents
+                .filter { it.getString("storeName") != name || it.getGeoPoint("location") != location }
+                .forEach { batch.update(it.reference, mapOf("storeName" to name, "location" to location)) }
+        }.await()
     }
 
     private fun DocumentSnapshot.toStore(): Store? {

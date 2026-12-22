@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -61,7 +62,8 @@ fun NavigationScaffold(
             }
         },
     ) { innerPadding ->
-        Row(modifier = Modifier.padding(innerPadding)) {
+        // Consumed: otherwise imePadding() in a form adds the height of the bottom bar again
+        Row(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) {
             if (isLandscape && tabs.isNotEmpty()) {
                 // The Scaffold padding already keeps it clear of the system bars
                 NavigationRail(windowInsets = WindowInsets(0)) {

@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import be.ap.nowaste.R
+import be.ap.nowaste.data.location.Coordinates
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.Marker
 

@@ -17,6 +17,8 @@ fun isValidPassword(password: String): Boolean = password.length >= MIN_PASSWORD
 @StringRes
 fun AuthError.messageRes(): Int = when (this) {
     AuthError.INVALID_CREDENTIALS -> R.string.auth_error_invalid_credentials
+    AuthError.INVALID_EMAIL -> R.string.auth_error_invalid_email
+    AuthError.TOO_MANY_REQUESTS -> R.string.auth_error_too_many_requests
     AuthError.EMAIL_IN_USE -> R.string.auth_error_email_in_use
     AuthError.WEAK_PASSWORD -> R.string.auth_error_weak_password
     AuthError.NO_INTERNET -> R.string.error_no_internet

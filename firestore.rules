@@ -8,9 +8,9 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // A user only creates and edits their own profile and cannot change their role afterwards
+    // A user only reads, creates and edits their own profile and cannot change their role afterwards
     match /users/{userId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && request.auth.uid == userId;
       allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.role in ['customer', 'merchant'];
       allow update: if signedIn() && request.auth.uid == userId
@@ -23,6 +23,8 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == storeId
         && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.category is string
+        && request.resource.data.address is string && request.resource.data.location is latlng
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'merchant';
       allow delete: if signedIn() && request.auth.uid == storeId;
     }
@@ -37,35 +39,90 @@ service cloud.firestore {
         && request.resource.data.quantityLeft <= request.resource.data.quantityTotal;
     }
 
+    // A field with a wrong type would break the list of bags for every customer
+    function validBag() {
+      let bag = request.resource.data;
+      return validQuantityLeft()
+        && bag.title is string && bag.description is string && bag.storeName is string && bag.photoBase64 is string
+        && bag.price is number && bag.price > 0 && bag.originalValue is number && bag.quantityTotal is int
+        && bag.pickupStart is timestamp && bag.pickupEnd is timestamp
+        && bag.active is bool && bag.location is latlng;
+    }
+
     // A merchant creates and edits only the bags of their own store (storeId == their uid).
-    // Customers may only change quantityLeft, within 0..quantityTotal: reserving (K8) and cancelling (K11).
+    // A customer only changes quantityLeft, and only together with their own reservation: see movesWithReservation.
     match /bags/{bagId} {
+      function reservationPath() {
+        return /databases/$(database)/documents/reservations/$(request.resource.data.lastReservationId);
+      }
+
+      // exists/get look at the database before this transaction, getAfter at the result of it. So either a new
+      // reservation takes its quantity (K8), or an open one is cancelled and gives its quantity back (K11),
+      // never above quantityTotal because the merchant may have lowered that.
+      function movesWithReservation() {
+        let after = getAfter(reservationPath()).data;
+        let left = resource.data.quantityLeft;
+        let newLeft = request.resource.data.quantityLeft;
+        let total = resource.data.quantityTotal;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantityLeft', 'lastReservationId'])
+          && after.customerId == request.auth.uid
+          && after.bagId == bagId
+          && (
+            (!exists(reservationPath()) && after.status == 'reserved' && newLeft == left - after.quantity)
+            || (exists(reservationPath()) && get(reservationPath()).data.status == 'reserved' && after.status == 'cancelled'
+              && (newLeft == left + after.quantity || (newLeft == total && left + after.quantity > total)))
+          );
+      }
+
       allow read: if signedIn();
       allow create: if signedIn() && isMerchant() && request.resource.data.storeId == request.auth.uid
-        && validQuantityLeft();
-      allow update: if signedIn() && validQuantityLeft() && (
+        && validBag();
+      allow update: if signedIn() && validBag() && (
         (resource.data.storeId == request.auth.uid && request.resource.data.storeId == request.auth.uid)
-        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantityLeft'])
+        || movesWithReservation()
       );
       allow delete: if signedIn() && resource.data.storeId == request.auth.uid;
     }
 
     // Only the customer and the store of a reservation see it. A new reservation is always "reserved" and
     // belongs to the store of its bag. Afterwards only the status changes, and only away from "reserved":
-    // the store marks it collected (H6), the customer cancels it (K11). Collected or cancelled is final.
+    // the store marks it collected (H6), the customer cancels it before the pickup starts (K11). Collected or
+    // cancelled is final. lastReservationId on the bag proves that quantityLeft changed in the same transaction.
     match /reservations/{reservationId} {
+      function bagPath() {
+        return /databases/$(database)/documents/bags/$(request.resource.data.bagId);
+      }
+
+      // The bag rule checks the exact number. lastReservationId alone is not enough here: right after reserving
+      // it already has this id. Equal to the total: the merchant may have lowered the total in the meantime.
+      function givesStockBack() {
+        let bag = getAfter(bagPath()).data;
+        return bag.lastReservationId == reservationId
+          && (bag.quantityLeft > get(bagPath()).data.quantityLeft || bag.quantityLeft == bag.quantityTotal);
+      }
+
       allow read: if signedIn()
         && (resource.data.customerId == request.auth.uid || resource.data.storeId == request.auth.uid);
       allow create: if signedIn() && request.resource.data.customerId == request.auth.uid
         && request.resource.data.status == 'reserved'
         && request.resource.data.quantity is int && request.resource.data.quantity >= 1
-        && get(/databases/$(database)/documents/bags/$(request.resource.data.bagId)).data.storeId == request.resource.data.storeId;
+        && get(bagPath()).data.storeId == request.resource.data.storeId
+        && get(bagPath()).data.price == request.resource.data.price
+        && get(bagPath()).data.active == true
+        && request.time < get(bagPath()).data.pickupEnd
+        && get(bagPath()).data.pickupStart == request.resource.data.pickupStart
+        && get(bagPath()).data.pickupEnd == request.resource.data.pickupEnd
+        && request.resource.data.pickupCode is string
+        && request.resource.data.createdAt == request.time
+        && getAfter(bagPath()).data.lastReservationId == reservationId;
       allow update: if signedIn()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && resource.data.status == 'reserved'
         && (
           (resource.data.storeId == request.auth.uid && request.resource.data.status == 'collected')
-          || (resource.data.customerId == request.auth.uid && request.resource.data.status == 'cancelled')
+          || (resource.data.customerId == request.auth.uid && request.resource.data.status == 'cancelled'
+            && request.time < resource.data.pickupStart
+            && (!existsAfter(bagPath()) || givesStockBack()))
         );
     }
   }

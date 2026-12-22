@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -41,9 +42,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
 import be.ap.nowaste.data.auth.UserRole
 import be.ap.nowaste.data.settings.ThemeMode
-import be.ap.nowaste.ui.auth.AuthTextField
-import be.ap.nowaste.ui.auth.FormMessage
-import be.ap.nowaste.ui.auth.LoadingButton
+import be.ap.nowaste.ui.FormTextField
+import be.ap.nowaste.ui.FormMessage
+import be.ap.nowaste.ui.LoadingButton
 import be.ap.nowaste.ui.discover.DistanceSlider
 import kotlinx.coroutines.Dispatchers
 
@@ -65,7 +66,7 @@ fun ProfileScreen(onBack: () -> Unit, onLogout: () -> Unit, viewModel: ProfileVi
             )
         },
     ) { padding ->
-        val modifier = Modifier.padding(padding)
+        val modifier = Modifier.padding(padding).consumeWindowInsets(padding)
         when {
             state.isLoading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -97,7 +98,7 @@ private fun ProfileContent(state: ProfileUiState, viewModel: ProfileViewModel, o
             SectionLabel(R.string.profile_account)
             InfoRow(R.string.auth_email, state.email)
             state.role?.let { InfoRow(R.string.profile_role, stringResource(it.labelRes())) }
-            AuthTextField(
+            FormTextField(
                 value = state.name,
                 onValueChange = viewModel::onNameChange,
                 label = R.string.auth_name,

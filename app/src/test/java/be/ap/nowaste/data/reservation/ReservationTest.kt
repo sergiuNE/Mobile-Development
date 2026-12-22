@@ -13,7 +13,7 @@ import java.util.Random
 class ReservationTest {
 
     private fun reservation(id: String, bagId: String, quantity: Int, code: String, status: ReservationStatus) =
-        Reservation(id, bagId, storeId = "store", customerId = "customer", quantity, code, status, createdAt = 0)
+        Reservation(id, bagId, storeId = "store", customerId = "customer", quantity, code, status, createdAt = 0, pickupEnd = 100)
 
     private val reservations = listOf(
         reservation("r1", "bagA", 2, "AB12CD", ReservationStatus.RESERVED),
@@ -24,7 +24,13 @@ class ReservationTest {
 
     @Test
     fun reservedCountSkipsCancelled() {
-        assertEquals(mapOf("bagA" to 3, "bagB" to 1), reservedQuantityByBag(reservations))
+        assertEquals(3, reservedQuantity(reservations, "bagA", since = 50))
+        assertEquals(1, reservedQuantity(reservations, "bagB", since = 50))
+    }
+
+    @Test
+    fun reservedCountSkipsAnEarlierDay() {
+        assertEquals(0, reservedQuantity(reservations, "bagA", since = 200))
     }
 
     @Test

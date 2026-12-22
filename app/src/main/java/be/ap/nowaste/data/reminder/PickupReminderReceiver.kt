@@ -40,6 +40,9 @@ class PickupReminderReceiver : BroadcastReceiver() {
                 val orders = ReservationRepository().customerOrders(AppDatabase.get(context).cachedReservationDao()).first()
                 if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
                     PickupReminders(context).update(orders)
+                    // The phone was off when these had to appear
+                    val now = System.currentTimeMillis()
+                    orders.filter { it.isActive(now) && isReminderDue(it.pickupStart, now) }.forEach { showReminder(context, it) }
                 } else {
                     val id = intent.getStringExtra(PickupReminders.EXTRA_RESERVATION_ID)
                     // It may be collected or cancelled in the meantime

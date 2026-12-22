@@ -10,17 +10,20 @@ import be.ap.nowaste.R
 import be.ap.nowaste.data.bag.Bag
 import be.ap.nowaste.data.bag.BagRepository
 import be.ap.nowaste.data.bag.decodeBagPhoto
+import be.ap.nowaste.data.bag.startOfDay
 import be.ap.nowaste.data.isOnline
 import be.ap.nowaste.data.reservation.Reservation
 import be.ap.nowaste.data.reservation.ReservationNotOpenException
 import be.ap.nowaste.data.reservation.ReservationRepository
 import be.ap.nowaste.data.reservation.SalesStats
 import be.ap.nowaste.data.reservation.findOpenReservation
-import be.ap.nowaste.data.reservation.reservedQuantityByBag
+import be.ap.nowaste.data.reservation.reservedQuantity
 import be.ap.nowaste.data.reservation.salesStats
 import be.ap.nowaste.data.reservation.startOfWeek
 import be.ap.nowaste.data.store.StoreRepository
-import com.google.firebase.firestore.FirebaseFirestoreException
+import be.ap.nowaste.ui.minuteClock
+import be.ap.nowaste.ui.toMessageRes
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import java.text.NumberFormat
 import java.time.Instant
@@ -80,6 +84,7 @@ data class MyBagsUiState(
     /** Sold, collected and revenue since Monday, read from the reservations of this store. */
     val weekStats: SalesStats = SalesStats(sold = 0, collected = 0, revenue = 0.0),
     val weekRevenue: String = "",
+    val isOffline: Boolean = false,
 )
 
 private data class StoreSnapshot(
@@ -87,6 +92,8 @@ private data class StoreSnapshot(
     val reservations: List<Reservation>,
     val bagTitles: Map<String, String>,
     val weekStats: SalesStats,
+    val weekRevenue: String,
+    val isFromCache: Boolean,
 )
 
 class MyBagsViewModel(application: Application) : AndroidViewModel(application) {
@@ -121,7 +128,7 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, loadError = e.toMessage()) }
+                _uiState.update { it.copy(isLoading = false, loadError = e.toMessageRes()) }
                 return@launch
             }
             if (store == null) {
@@ -130,19 +137,24 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             // H5: bags and reservations in realtime, so a new reservation shows up right away
-            combine(bagRepository.storeBags(store.id), reservationRepository.storeReservations(store.id)) { bags, reservations ->
-                val reserved = reservedQuantityByBag(reservations)
-                val now = System.currentTimeMillis()
+            combine(
+                bagRepository.storeBags(store.id),
+                reservationRepository.storeReservations(store.id),
+                minuteClock(),
+            ) { (bags, isFromCache), reservations, now ->
+                val weekStats = salesStats(reservations, since = startOfWeek(now))
                 StoreSnapshot(
-                    items = bags.map { it.toItem(reserved[it.id] ?: 0, now) },
+                    items = bags.map { it.toItem(reservedQuantity(reservations, it.id, since = startOfDay(it.pickupStart)), now) },
                     reservations = reservations,
                     bagTitles = bags.associate { it.id to it.title },
-                    weekStats = salesStats(reservations, since = startOfWeek(now)),
+                    weekStats = weekStats,
+                    weekRevenue = priceFormat.format(weekStats.revenue),
+                    isFromCache = isFromCache,
                 )
             }
                 // Decoding photos is too heavy for the main thread
                 .flowOn(Dispatchers.Default)
-                .catch { e -> _uiState.update { it.copy(isLoading = false, loadError = e.toMessage()) } }
+                .catch { e -> _uiState.update { it.copy(isLoading = false, loadError = e.toMessageRes()) } }
                 .collect { snapshot ->
                     // Set on the main thread, where checkCode reads them
                     reservations = snapshot.reservations
@@ -153,7 +165,8 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
                             hasStore = true,
                             bags = snapshot.items,
                             weekStats = snapshot.weekStats,
-                            weekRevenue = priceFormat.format(snapshot.weekStats.revenue),
+                            weekRevenue = snapshot.weekRevenue,
+                            isOffline = snapshot.isFromCache && !getApplication<Application>().isOnline(),
                         )
                     }
                 }
@@ -179,7 +192,7 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.toMessage()
+                e.toMessageRes()
             }
             _uiState.update { it.copy(updatingBagIds = it.updatingBagIds - bagId, message = message) }
         }
@@ -190,7 +203,8 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
     fun openCodeDialog() =
         _uiState.update { it.copy(isCodeDialogOpen = true, code = "", codeError = null, foundReservation = null) }
 
-    fun closeCodeDialog() = _uiState.update { it.copy(isCodeDialogOpen = false, foundReservation = null) }
+    /** Stays open while marking as collected, otherwise an error would not be seen. */
+    fun closeCodeDialog() = _uiState.update { if (it.isMarkingCollected) it else it.copy(isCodeDialogOpen = false, foundReservation = null) }
 
     fun onCodeChange(code: String) =
         _uiState.update { it.copy(code = code.take(PICKUP_CODE_INPUT_LENGTH), codeError = null, foundReservation = null) }
@@ -200,7 +214,9 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
         val reservation = findOpenReservation(reservations, _uiState.value.code)
         _uiState.update {
             if (reservation == null) {
-                it.copy(codeError = R.string.bags_code_not_found)
+                // Offline, a new reservation may not be on this phone yet: the code can still be right
+                val isOnline = getApplication<Application>().isOnline()
+                it.copy(codeError = if (isOnline) R.string.bags_code_not_found else R.string.error_no_internet)
             } else {
                 val title = bagTitles[reservation.bagId].orEmpty()
                 it.copy(foundReservation = FoundReservation(reservation.id, title, reservation.quantity))
@@ -208,14 +224,24 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Extra: the code from the customer's QR code, checked at once. */
-    fun onCodeScanned(code: String) {
-        onCodeChange(code)
-        checkCode()
+    /**
+     * Extra: scan the customer's QR code and check it at once. In viewModelScope, so the result also arrives when the
+     * phone was rotated meanwhile. The scanner is passed in and not kept: it holds on to the activity.
+     */
+    fun scanCode(scanner: GmsBarcodeScanner) {
+        viewModelScope.launch {
+            try {
+                onCodeChange(scanner.startScan().await().rawValue.orEmpty())
+                checkCode()
+            } catch (e: CancellationException) {
+                // Also when the merchant closes the scanner: nothing to do
+                throw e
+            } catch (e: Exception) {
+                // Not on this device (no Google Play services) or it could not start: typing still works
+                _uiState.update { it.copy(codeError = R.string.bags_scan_unavailable) }
+            }
+        }
     }
-
-    /** The scanner is not on this device (no Google Play services) or could not start: typing still works. */
-    fun onScanFailed() = _uiState.update { it.copy(codeError = R.string.bags_scan_unavailable) }
 
     fun markCollected() {
         val reservation = _uiState.value.foundReservation ?: return
@@ -229,7 +255,7 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
                 val done = withTimeoutOrNull(WRITE_TIMEOUT_MS) { reservationRepository.markCollected(reservation.id) }
                 _uiState.update {
                     if (done == null) {
-                        it.copy(isMarkingCollected = false, codeError = R.string.error_no_internet)
+                        it.copy(isMarkingCollected = false, foundReservation = null, codeError = R.string.bags_collect_slow)
                     } else {
                         it.copy(isMarkingCollected = false, isCodeDialogOpen = false, foundReservation = null, message = R.string.bags_collected)
                     }
@@ -241,7 +267,7 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
                 val error = if (e is ReservationNotOpenException || e.cause is ReservationNotOpenException) {
                     R.string.bags_code_no_longer_open
                 } else {
-                    e.toMessage()
+                    e.toMessageRes()
                 }
                 _uiState.update { it.copy(isMarkingCollected = false, foundReservation = null, codeError = error) }
             }
@@ -269,14 +295,6 @@ class MyBagsViewModel(application: Application) : AndroidViewModel(application) 
         photoCache[bag.id] = bag.photoBase64 to photo
         return photo
     }
-
-    @StringRes
-    private fun Throwable.toMessage(): Int =
-        if (this is FirebaseFirestoreException && code == FirebaseFirestoreException.Code.UNAVAILABLE) {
-            R.string.error_no_internet
-        } else {
-            R.string.error_unknown
-        }
 }
 
 // Pickup codes have 6 characters (K9); a little room for a space typed by mistake

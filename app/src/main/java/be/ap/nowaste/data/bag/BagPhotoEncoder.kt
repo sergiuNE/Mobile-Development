@@ -1,14 +1,21 @@
+// The AndroidX version of ExifInterface is an extra dependency, and photoRotation only reads one JPEG tag
+@file:SuppressLint("ExifInterface")
+
 package be.ap.nowaste.data.bag
 
+import android.annotation.SuppressLint
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import androidx.core.graphics.scale
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -42,9 +49,24 @@ fun loadPhoto(resolver: ContentResolver, uri: Uri): Bitmap? =
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         var sampleSize = 1
         while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= PHOTO_MAX_SIZE_PX) sampleSize *= 2
-        resolver.openInputStream(uri)?.use {
+        val photo = resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
         }
+        val degrees = resolver.openInputStream(uri)?.use { photoRotation(it) } ?: 0f
+        if (photo == null || degrees == 0f) {
+            photo
+        } else {
+            Bitmap.createBitmap(photo, 0, 0, photo.width, photo.height, Matrix().apply { postRotate(degrees) }, true)
+        }
+    }
+
+/** Android 8 only: BitmapFactory ignores the EXIF orientation, so a portrait photo would lie on its side. */
+private fun photoRotation(photo: InputStream): Float =
+    when (ExifInterface(photo).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
     }
 
 /**

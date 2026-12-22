@@ -7,6 +7,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.GeoPoint
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Transaction
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.flow.Flow
@@ -20,14 +21,18 @@ data class BagsResult(val bags: List<Bag>, val isFromCache: Boolean)
 /** H7: the merchant tried to set the total lower than what customers reserved already. */
 class BelowReservedException : Exception()
 
+/** H7: customers already reserved, and their reservation keeps the pickup window it was made with. */
+class PickupWindowLockedException : Exception()
+
 class BagRepository(private val firestore: FirebaseFirestore = Firebase.firestore) {
 
     private val bags = firestore.collection("bags")
 
     /** All bags of one store, also inactive ones, updated in realtime (H5). */
-    fun storeBags(storeId: String): Flow<List<Bag>> =
-        bags.whereEqualTo("storeId", storeId).snapshots().map { snapshot ->
-            snapshot.documents.mapNotNull { it.toBag() }.sortedByDescending { it.pickupStart }
+    fun storeBags(storeId: String): Flow<BagsResult> =
+        // INCLUDE: also a new snapshot when only isFromCache changes, for the offline notice
+        bags.whereEqualTo("storeId", storeId).snapshots(MetadataChanges.INCLUDE).map { snapshot ->
+            BagsResult(snapshot.documents.mapNotNull { it.toBag() }.sortedByDescending { it.pickupStart }, snapshot.metadata.isFromCache)
         }
 
     suspend fun getBag(bagId: String): Bag? = bags.document(bagId).get().await().toBag()
@@ -38,7 +43,10 @@ class BagRepository(private val firestore: FirebaseFirestore = Firebase.firestor
     /** Id for a bag that is not saved yet. Saving twice with the same id gives one bag, not two. */
     fun newBagId(): String = bags.document().id
 
-    /** H3: a new, active bag. storeName and location are copied from the store on purpose (see datamodel). */
+    /**
+     * H3: a new, active bag. storeName and location are copied from the store on purpose (see datamodel).
+     * After a timeout the first try may be saved after all. Saving again is then an edit, so reserved bags stay reserved.
+     */
     suspend fun createBag(bagId: String, store: Store, input: BagInput) {
         val data = input.toFields() + mapOf(
             "storeId" to store.id,
@@ -47,7 +55,11 @@ class BagRepository(private val firestore: FirebaseFirestore = Firebase.firestor
             "quantityLeft" to input.quantityTotal,
             "active" to true,
         )
-        bags.document(bagId).set(data).await()
+        val document = bags.document(bagId)
+        firestore.runTransaction { transaction ->
+            val current = transaction.get(document)
+            if (current.exists()) transaction.updateBag(current, input) else transaction.set(document, data)
+        }.await()
     }
 
     /**
@@ -57,12 +69,22 @@ class BagRepository(private val firestore: FirebaseFirestore = Firebase.firestor
     suspend fun updateBag(bagId: String, input: BagInput) {
         val document = bags.document(bagId)
         firestore.runTransaction { transaction ->
-            val current = transaction.get(document)
-            val oldTotal = current.getLong("quantityTotal")?.toInt() ?: 0
-            val oldLeft = current.getLong("quantityLeft")?.toInt() ?: 0
-            val left = quantityLeftAfterEdit(oldTotal, oldLeft, input.quantityTotal) ?: throw BelowReservedException()
-            transaction.update(document, input.toFields() + mapOf("quantityLeft" to left))
+            transaction.updateBag(transaction.get(document), input)
         }.await()
+    }
+
+    private fun Transaction.updateBag(current: DocumentSnapshot, input: BagInput) {
+        val oldTotal = current.getLong("quantityTotal")?.toInt() ?: 0
+        val oldLeft = current.getLong("quantityLeft")?.toInt() ?: 0
+        val oldStart = current.getTimestamp("pickupStart")?.toDate()?.time ?: 0
+        val oldEnd = current.getTimestamp("pickupEnd")?.toDate()?.time ?: 0
+        val reserved = reservedToday(oldTotal, oldLeft, oldEnd, startOfToday = startOfDay(System.currentTimeMillis()))
+        val isWindowChanged = minutesOfDay(oldStart) != input.pickupStartMinutes || minutesOfDay(oldEnd) != input.pickupEndMinutes
+        if (isWindowChanged && isPickupWindowLocked(reserved, oldEnd, System.currentTimeMillis())) {
+            throw PickupWindowLockedException()
+        }
+        val left = quantityLeftAfterEdit(reserved, input.quantityTotal) ?: throw BelowReservedException()
+        update(current.reference, input.toFields() + mapOf("quantityLeft" to left))
     }
 
     /** H7: take a bag offline (customers no longer see it) or put it back online. */

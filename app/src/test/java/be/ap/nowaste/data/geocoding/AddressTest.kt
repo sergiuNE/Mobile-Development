@@ -74,6 +74,13 @@ class AddressTest {
         assertTrue(dao.rows.isEmpty())
     }
 
+    @Test
+    fun nominatimIsAskedAtMostOncePerSecond() = runBlocking {
+        val times = mutableListOf<Long>()
+        repeat(2) { NominatimClient.throttled { times += System.nanoTime() / 1_000_000 } }
+        assertTrue("Only ${times[1] - times[0]} ms apart", times[1] - times[0] >= 1_000)
+    }
+
     private class FakeDao : CachedAddressDao {
         val rows = mutableMapOf<String, CachedAddress>()
         override suspend fun get(key: String) = rows[key]

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -30,15 +29,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
 import be.ap.nowaste.data.store.StoreCategory
-import be.ap.nowaste.ui.auth.AuthTextField
-import be.ap.nowaste.ui.auth.FormMessage
-import be.ap.nowaste.ui.auth.LoadingButton
+import be.ap.nowaste.ui.MessageWithAction
+import be.ap.nowaste.ui.FormTextField
+import be.ap.nowaste.ui.FormMessage
+import be.ap.nowaste.ui.LoadingButton
 import be.ap.nowaste.ui.map.PinPickerMap
 import kotlinx.coroutines.Dispatchers
 
@@ -51,14 +50,7 @@ fun MyStoreScreen(modifier: Modifier = Modifier, viewModel: MyStoreViewModel = v
         state.isLoading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
-        state.loadError != null -> Column(
-            modifier = modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(stringResource(state.loadError!!), textAlign = TextAlign.Center)
-            Button(onClick = viewModel::loadStore) { Text(stringResource(R.string.retry)) }
-        }
+        state.loadError != null -> MessageWithAction(state.loadError!!, onAction = viewModel::loadStore, modifier)
         else -> StoreForm(state, viewModel, modifier)
     }
 }
@@ -66,6 +58,8 @@ fun MyStoreScreen(modifier: Modifier = Modifier, viewModel: MyStoreViewModel = v
 @Composable
 private fun StoreForm(state: MyStoreUiState, viewModel: MyStoreViewModel, modifier: Modifier) {
     val enabled = !state.isSaving
+    // While the address is looked up, the answer would replace what the merchant types
+    val addressEnabled = enabled && !state.isGeocoding
     Box(
         modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopCenter,
@@ -79,7 +73,7 @@ private fun StoreForm(state: MyStoreUiState, viewModel: MyStoreViewModel, modifi
                 style = MaterialTheme.typography.headlineSmall,
             )
 
-            AuthTextField(
+            FormTextField(
                 value = state.name,
                 onValueChange = viewModel::onNameChange,
                 label = R.string.store_name,
@@ -102,6 +96,7 @@ private fun StoreForm(state: MyStoreUiState, viewModel: MyStoreViewModel, modifi
                     pin = state.location,
                     onPinPlaced = viewModel::onLocationPicked,
                     modifier = Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(12.dp)),
+                    enabled = enabled,
                 )
                 if (state.isGeocoding) GeocodingBadge(Modifier.align(Alignment.TopCenter).padding(8.dp))
             }
@@ -113,27 +108,27 @@ private fun StoreForm(state: MyStoreUiState, viewModel: MyStoreViewModel, modifi
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            AuthTextField(
+            FormTextField(
                 value = state.street,
                 onValueChange = viewModel::onStreetChange,
                 label = R.string.store_street,
                 error = null,
-                enabled = enabled,
+                enabled = addressEnabled,
             )
-            AuthTextField(
+            FormTextField(
                 value = state.postcode,
                 onValueChange = viewModel::onPostcodeChange,
                 label = R.string.store_postcode,
                 error = null,
-                enabled = enabled,
+                enabled = addressEnabled,
                 keyboardType = KeyboardType.Number,
             )
-            AuthTextField(
+            FormTextField(
                 value = state.city,
                 onValueChange = viewModel::onCityChange,
                 label = R.string.store_city,
                 error = null,
-                enabled = enabled,
+                enabled = addressEnabled,
                 imeAction = ImeAction.Done,
             )
             FormMessage(state.addressError, isError = true)
