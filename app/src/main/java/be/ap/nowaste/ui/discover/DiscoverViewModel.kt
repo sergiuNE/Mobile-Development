@@ -14,26 +14,25 @@ import be.ap.nowaste.data.bag.availableBagsByDistance
 import be.ap.nowaste.data.bag.decodeBagPhoto
 import be.ap.nowaste.data.geocoding.GeocodingRepository
 import be.ap.nowaste.data.geocoding.ZOOM_CITY
+import be.ap.nowaste.data.isOnline
 import be.ap.nowaste.data.local.AppDatabase
+import be.ap.nowaste.data.location.Coordinates
 import be.ap.nowaste.data.location.LocationRepository
 import be.ap.nowaste.data.settings.SettingsRepository
 import be.ap.nowaste.data.store.StoreCategory
 import be.ap.nowaste.data.store.StoreRepository
-import be.ap.nowaste.ui.map.Coordinates
 import be.ap.nowaste.ui.map.StoreOnMap
-import com.google.firebase.firestore.FirebaseFirestoreException
+import be.ap.nowaste.ui.minuteClock
+import be.ap.nowaste.ui.toMessageRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -48,8 +47,6 @@ import java.util.concurrent.ConcurrentHashMap
 
 // Thumbnails in the list are 88 dp: about 250 px is sharp enough on most screens
 private const val THUMBNAIL_SIZE_PX = 250
-// Expired bags have to leave the list, also when nothing changes in Firestore
-private const val CLOCK_TICK_MS = 60_000L
 
 /** Range of the distance slider (K6, slider on feedback lector). The last step means "any distance". */
 const val MIN_DISTANCE_KM = 1
@@ -163,6 +160,8 @@ private data class BagsUpdate(
     val bags: List<BagListItem>,
     val stores: List<StoreOnMap>,
     val isFromCache: Boolean,
+    /** Without a location there are no bags yet: still loading, not "No bags found". */
+    val hasLocation: Boolean,
 )
 
 /**
@@ -180,6 +179,7 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
 
     private var cityJob: Job? = null
+    private var locateJob: Job? = null
     private var bagsJob: Job? = null
 
     // bagId -> (photoBase64, decoded photo): a bag is only decoded again when its photo changes
@@ -226,7 +226,7 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
         val filters = _uiState.map { BagFilters(it.location, it.maxDistanceKm, it.category, it.query, it.sort) }.distinctUntilChanged()
         bagsJob?.cancel()
         bagsJob = viewModelScope.launch {
-            combine(bagRepository.activeBags(), storeRepository.categoriesByStore(), filters, clock()) { result, categories, filters, now ->
+            combine(bagRepository.activeBags(), storeRepository.categoriesByStore(), filters, minuteClock()) { result, categories, filters, now ->
                 val location = filters.location
                 val allBags = if (location == null) {
                     emptyList()
@@ -234,17 +234,12 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
                     availableBagsByDistance(result.bags, location.latitude, location.longitude, now).map { it.toListItem() }
                 }
                 val bags = allBags.inFilters(categories, filters.category, filters.maxDistanceKm, filters.query).sortedFor(filters.sort)
-                BagsUpdate(allBags, bags, bags.toStores(), result.isFromCache)
+                BagsUpdate(allBags, bags, bags.toStores(), result.isFromCache, hasLocation = location != null)
             }
                 // Sorting and decoding photos is too heavy for the main thread
                 .flowOn(Dispatchers.Default)
-                .catch { e ->
-                    val offline = e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE
-                    _uiState.update {
-                        it.copy(isLoadingBags = false, bagsError = if (offline) R.string.error_no_internet else R.string.error_unknown)
-                    }
-                }
-                .collect { (allBags, bags, stores, isFromCache) ->
+                .catch { e -> _uiState.update { it.copy(isLoadingBags = false, bagsError = e.toMessageRes()) } }
+                .collect { (allBags, bags, stores, isFromCache, hasLocation) ->
                     _uiState.update { state ->
                         // A store whose last bag is gone also disappears from the selection
                         val storeIds = stores.map { it.id }.toSet()
@@ -252,8 +247,9 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
                             allBags = allBags,
                             bags = bags,
                             stores = stores,
-                            isOffline = isFromCache,
-                            isLoadingBags = false,
+                            // At the start the cache comes first, also with internet: no notice for that
+                            isOffline = isFromCache && !getApplication<Application>().isOnline(),
+                            isLoadingBags = !hasLocation,
                             bagsError = null,
                             selectedStoreId = state.selectedStoreId?.takeIf { it in storeIds },
                             viewedStoreId = state.viewedStoreId?.takeIf { it in storeIds },
@@ -267,13 +263,6 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
         groupBy { it.storeId }.map { (storeId, bags) ->
             StoreOnMap(id = storeId, name = bags.first().storeName, location = bags.first().storeLocation, bagCount = bags.size)
         }
-
-    private fun clock(): Flow<Long> = flow {
-        while (true) {
-            emit(System.currentTimeMillis())
-            delay(CLOCK_TICK_MS)
-        }
-    }
 
     private fun BagWithDistance.toListItem() = BagListItem(
         id = bag.id,
@@ -316,7 +305,9 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
 
     /** Back from the app settings: the user may have allowed the location there. */
     fun onResume() {
-        if (_uiState.value.isPermanentlyDenied && locationRepository.hasPermission()) locate()
+        val state = _uiState.value
+        // Only while choosing: a pin that was confirmed on the map stays
+        if (state.step == LocationStep.PICK_ON_MAP && state.isPermanentlyDenied && locationRepository.hasPermission()) locate()
     }
 
     fun onChooseOnMap() = _uiState.update {
@@ -324,8 +315,11 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Only possible when there is a location to go back to. */
-    fun onCancelPick() = _uiState.update {
-        if (it.location == null) it else it.copy(step = LocationStep.READY, pin = null, locationMessage = null)
+    fun onCancelPick() {
+        if (_uiState.value.location == null) return
+        // A late answer must not replace the location the customer went back to
+        locateJob?.cancel()
+        _uiState.update { it.copy(step = LocationStep.READY, pin = null, locationMessage = null) }
     }
 
     fun onPinPlaced(pin: Coordinates) = _uiState.update { it.copy(pin = pin) }
@@ -345,15 +339,16 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
             it.copy(
                 step = LocationStep.LOCATING,
                 isPermanentlyDenied = false,
-                isApproximate = !locationRepository.hasPreciseLocation(),
                 locationMessage = null,
             )
         }
-        viewModelScope.launch {
+        locateJob?.cancel()
+        locateJob = viewModelScope.launch {
             val location = locationRepository.currentLocation()
             if (location == null) {
                 _uiState.update { it.copy(step = LocationStep.PICK_ON_MAP, locationMessage = R.string.location_unavailable) }
             } else {
+                _uiState.update { it.copy(isApproximate = !locationRepository.hasPreciseLocation()) }
                 useLocation(location)
             }
         }

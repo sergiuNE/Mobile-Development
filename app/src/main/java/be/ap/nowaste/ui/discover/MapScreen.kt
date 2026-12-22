@@ -1,17 +1,21 @@
 package be.ap.nowaste.ui.discover
 
+import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -24,45 +28,66 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import be.ap.nowaste.R
+import be.ap.nowaste.ui.OfflineNote
 import be.ap.nowaste.ui.map.StoreOnMap
 import be.ap.nowaste.ui.map.StoresMap
+import be.ap.nowaste.ui.map.rememberMapPosition
 
 /** Map tab (K4): your location and a marker per store with available bags, with the same filters as the list. */
 @Composable
 fun MapScreen(viewModel: DiscoverViewModel, onBagClick: (String) -> Unit, modifier: Modifier = Modifier) {
     LocationGate(viewModel, modifier) { state ->
-        Box(modifier = modifier.fillMaxSize()) {
-            StoresMap(
-                ownLocation = state.location!!,
-                stores = state.stores,
-                onStoreClick = viewModel::onStoreSelected,
-                onMapClick = viewModel::onMapClick,
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            // Chips need a background, otherwise they are hard to read on top of the map
-            Surface(
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    BagFilterChips(state, viewModel)
-                    if (state.isOffline) OfflineNote()
-                    MapStatus(state, onRetry = viewModel::retryBags)
+        val mapPosition = rememberMapPosition()
+        val filters = @Composable {
+            BagFilterChips(state, viewModel)
+            if (state.isOffline) OfflineNote()
+            MapStatus(state, onRetry = viewModel::retryBags)
+        }
+        val map = @Composable { mapModifier: Modifier ->
+            Box(modifier = mapModifier) {
+                StoresMap(
+                    savedPosition = mapPosition,
+                    ownLocation = state.location!!,
+                    stores = state.stores,
+                    onStoreClick = viewModel::onStoreSelected,
+                    onMapClick = viewModel::onMapClick,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                state.selectedStore?.let { store ->
+                    SelectedStoreCard(
+                        store = store,
+                        onView = viewModel::onViewStore,
+                        // Room below it for the OpenStreetMap copyright
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 28.dp),
+                    )
                 }
             }
+        }
 
-            state.selectedStore?.let { store ->
-                SelectedStoreCard(
-                    store = store,
-                    onView = viewModel::onViewStore,
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
-                )
+        // In landscape the filters on top of the map covered half of it, also your own location: put them next to it
+        if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            Row(modifier = modifier.fillMaxSize()) {
+                Column(modifier = Modifier.weight(0.45f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp)) { filters() }
+                map(Modifier.weight(0.55f).fillMaxHeight().clipToBounds())
+            }
+        } else {
+            Box(modifier = modifier.fillMaxSize()) {
+                map(Modifier.fillMaxSize())
+                // Chips need a background, otherwise they are hard to read on top of the map
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { filters() }
+                }
             }
         }
 

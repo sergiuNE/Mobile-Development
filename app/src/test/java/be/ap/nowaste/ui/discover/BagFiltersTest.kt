@@ -1,7 +1,7 @@
 package be.ap.nowaste.ui.discover
 
 import be.ap.nowaste.data.store.StoreCategory
-import be.ap.nowaste.ui.map.Coordinates
+import be.ap.nowaste.data.location.Coordinates
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

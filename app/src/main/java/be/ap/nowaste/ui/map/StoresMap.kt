@@ -4,12 +4,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import be.ap.nowaste.R
+import be.ap.nowaste.data.location.Coordinates
 import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
@@ -24,14 +30,33 @@ data class StoreOnMap(
 
 private const val STORES_ZOOM = 14.0
 
-private class CenteredOn(var location: Coordinates? = null)
+/** Where the user was looking, kept over a rotation or a visit to a bag. [centeredOn]: the own location the map last moved to. */
+class MapPosition(var center: GeoPoint? = null, var zoom: Double = STORES_ZOOM, var centeredOn: Coordinates? = null) {
+    companion object {
+        val Saver = listSaver<MapPosition, Double?>(
+            save = { listOf(it.center?.latitude, it.center?.longitude, it.zoom, it.centeredOn?.latitude, it.centeredOn?.longitude) },
+            restore = { (lat, lon, zoom, ownLat, ownLon) ->
+                MapPosition(
+                    center = if (lat != null && lon != null) GeoPoint(lat, lon) else null,
+                    zoom = zoom ?: STORES_ZOOM,
+                    centeredOn = if (ownLat != null && ownLon != null) Coordinates(ownLat, ownLon) else null,
+                )
+            },
+        )
+    }
+}
+
+/** Call this above a layout that differs per orientation: a saved value is only found again in the same place. */
+@Composable
+fun rememberMapPosition(): MapPosition = rememberSaveable(saver = MapPosition.Saver) { MapPosition() }
 
 /**
  * OSMDroid map with your own location and a marker per store. Tapping a marker calls [onStoreClick],
- * tapping the map elsewhere calls [onMapClick]. The map moves to [ownLocation] whenever it changes.
+ * tapping the map elsewhere calls [onMapClick]. The map moves to [ownLocation] whenever that changes.
  */
 @Composable
 fun StoresMap(
+    savedPosition: MapPosition,
     ownLocation: Coordinates,
     stores: List<StoreOnMap>,
     onStoreClick: (String) -> Unit,
@@ -54,7 +79,6 @@ fun StoresMap(
     val storeIcon = remember(context) { ContextCompat.getDrawable(context, R.drawable.ic_store_marker) }
     // Not Compose state: only the map itself needs these, changing them must not recompose
     val storeMarkers = remember(mapView) { mutableListOf<Marker>() }
-    val centeredOn = remember(mapView) { CenteredOn() }
 
     AndroidView(
         factory = {
@@ -67,7 +91,19 @@ fun StoresMap(
 
                     override fun longPressHelper(point: GeoPoint): Boolean = false
                 }))
-                controller.setZoom(STORES_ZOOM)
+                controller.setZoom(savedPosition.zoom)
+                savedPosition.center?.let { controller.setCenter(it) }
+                // After restoring, otherwise setZoom above already overwrites the saved position
+                addMapListener(object : MapListener {
+                    override fun onScroll(event: ScrollEvent): Boolean = savePosition()
+                    override fun onZoom(event: ZoomEvent): Boolean = savePosition()
+
+                    private fun savePosition(): Boolean {
+                        savedPosition.center = GeoPoint(mapCenter)
+                        savedPosition.zoom = zoomLevelDouble
+                        return false
+                    }
+                })
             }
         },
         modifier = modifier,
@@ -94,9 +130,9 @@ fun StoresMap(
             }
 
             // Only when the location changes: otherwise every new list would undo the user's panning
-            if (centeredOn.location != ownLocation) {
+            if (savedPosition.centeredOn != ownLocation) {
                 map.controller.setCenter(ownMarker.position)
-                centeredOn.location = ownLocation
+                savedPosition.centeredOn = ownLocation
             }
             map.invalidate()
         },

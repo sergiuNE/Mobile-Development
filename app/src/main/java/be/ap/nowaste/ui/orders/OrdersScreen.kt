@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.AlertDialog
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +43,7 @@ import be.ap.nowaste.data.reservation.ReservationStatus
 import be.ap.nowaste.ui.EmptyState
 import be.ap.nowaste.ui.PickupQrCode
 import be.ap.nowaste.ui.StatusPill
-import be.ap.nowaste.ui.auth.FormMessage
+import be.ap.nowaste.ui.FormMessage
 
 /** K10: active and past reservations, read from Room only. K11: cancel until the pickup window starts. */
 @Composable
@@ -49,8 +51,8 @@ fun OrdersScreen(viewModel: OrdersViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     when {
-        state.isLoading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        state.active.isEmpty() && state.past.isEmpty() -> Column(
+        state.isLoading || (state.isEmpty && !state.isSynced) -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        state.isEmpty -> Column(
             modifier = modifier.fillMaxSize().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -82,7 +84,14 @@ fun OrdersScreen(viewModel: OrdersViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 private fun OrderList(state: OrdersUiState, viewModel: OrdersViewModel, modifier: Modifier) {
+    val listState = rememberLazyListState()
+    // The message is at the top, the order that could not be cancelled may be far down
+    LaunchedEffect(state.errorMessage) {
+        if (state.errorMessage != null) listState.animateScrollToItem(0)
+    }
+
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

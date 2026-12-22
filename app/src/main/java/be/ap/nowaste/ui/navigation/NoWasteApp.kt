@@ -5,11 +5,8 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -17,7 +14,6 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,8 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -45,6 +39,7 @@ import androidx.navigation.compose.rememberNavController
 import be.ap.nowaste.MainActivity
 import be.ap.nowaste.R
 import be.ap.nowaste.data.auth.UserRole
+import be.ap.nowaste.ui.MessageWithAction
 import be.ap.nowaste.ui.auth.LoginScreen
 import be.ap.nowaste.ui.auth.RegisterScreen
 import be.ap.nowaste.ui.bagdetail.BagDetailScreen
@@ -81,7 +76,7 @@ fun NoWasteApp(appViewModel: AppViewModel = viewModel()) {
 
     when (val current = state) {
         AppUiState.Loading -> LoadingScreen()
-        is AppUiState.Error -> ErrorScreen(current.message, onRetry = appViewModel::loadSession)
+        is AppUiState.Error -> MessageWithAction(current.message, onAction = appViewModel::loadSession)
         AppUiState.LoggedOut -> AppNavHost(startDestination = Login, onLogout = appViewModel::logout)
         is AppUiState.LoggedIn -> AppNavHost(startDestination = current.role.homeRoute(), onLogout = appViewModel::logout)
     }
@@ -118,13 +113,14 @@ private fun AppNavHost(startDestination: Any, onLogout: () -> Unit) {
         composable<Register> {
             RegisterScreen(
                 onRegistered = ::goHome,
-                onLoginClick = { navController.popBackStack() },
+                // By route: a second tap during the fade finds nothing to close, instead of closing the screen below too
+                onLoginClick = { navController.popBackStack<Register>(inclusive = true) },
             )
         }
         val openProfile = { navController.navigate(Profile) { launchSingleTop = true } }
         composable<CustomerHome> { CustomerHome(onProfile = openProfile) }
         composable<MerchantHome> { MerchantHomeScreen(onProfile = openProfile) }
-        composable<Profile> { ProfileScreen(onBack = { navController.popBackStack() }, onLogout = ::logout) }
+        composable<Profile> { ProfileScreen(onBack = { navController.popBackStack<Profile>(inclusive = true) }, onLogout = ::logout) }
     }
 }
 
@@ -139,7 +135,8 @@ private fun CustomerHome(onProfile: () -> Unit) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val isBagDetail = currentDestination?.hasRoute(BagDetail::class) == true
-    val openBag = { bagId: String -> navController.navigate(BagDetail(bagId)) }
+    val closeBag: () -> Unit = { navController.popBackStack<BagDetail>(inclusive = true) }
+    val openBag = { bagId: String -> navController.navigate(BagDetail(bagId)) { launchSingleTop = true } }
 
     fun openTab(route: Any) = navController.navigate(route) {
         popUpTo(navController.graph.findStartDestination().id) {
@@ -174,7 +171,7 @@ private fun CustomerHome(onProfile: () -> Unit) {
                 title = { Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.primary) },
                 navigationIcon = {
                     if (isBagDetail) {
-                        IconButton(onClick = { navController.popBackStack() }) {
+                        IconButton(onClick = closeBag) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     }
@@ -194,7 +191,7 @@ private fun CustomerHome(onProfile: () -> Unit) {
             composable<BagsMap> { MapScreen(discoverViewModel, onBagClick = openBag) }
             composable<Orders> { OrdersScreen(ordersViewModel) }
             composable<Favorites> { FavoritesScreen(discoverViewModel, onBagClick = openBag) }
-            composable<BagDetail> { BagDetailScreen(onDone = { navController.popBackStack() }) }
+            composable<BagDetail> { BagDetailScreen(onDone = closeBag) }
         }
     }
 }
@@ -211,17 +208,5 @@ fun ProfileButton(onClick: () -> Unit) {
 private fun LoadingScreen() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
-    }
-}
-
-@Composable
-private fun ErrorScreen(@StringRes message: Int, onRetry: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(message), textAlign = TextAlign.Center)
-        Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
     }
 }

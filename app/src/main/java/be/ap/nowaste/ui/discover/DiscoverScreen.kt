@@ -5,12 +5,11 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,8 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -75,9 +72,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.ap.nowaste.R
 import be.ap.nowaste.data.store.StoreCategory
+import be.ap.nowaste.ui.BagPhoto
 import be.ap.nowaste.ui.DiscountBadge
 import be.ap.nowaste.ui.EmptyState
-import be.ap.nowaste.ui.auth.FormMessage
+import be.ap.nowaste.ui.OfflineNote
+import be.ap.nowaste.ui.FormMessage
 import be.ap.nowaste.ui.map.PinPickerMap
 import be.ap.nowaste.ui.merchant.labelRes
 import kotlinx.coroutines.Dispatchers
@@ -128,6 +127,9 @@ internal fun LocationGate(
         onPauseOrDispose { }
     }
 
+    // Changing the location is a step inside the tab, not a screen: without this, back closes the app
+    BackHandler(enabled = state.step != LocationStep.READY && state.location != null, onBack = viewModel::onCancelPick)
+
     when (state.step) {
         LocationStep.ASK_PERMISSION -> AskPermission(onAllow = requestPermission, onChooseOnMap = viewModel::onChooseOnMap, modifier)
         LocationStep.LOCATING -> Locating(modifier)
@@ -172,11 +174,11 @@ private fun PickOnMap(
         }
         if (state.isPermanentlyDenied) {
             OutlinedButton(onClick = onOpenSettings) { Text(stringResource(R.string.location_open_settings)) }
-        } else {
-            TextButton(onClick = onUseMyLocation) {
-                Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.location_use_mine), modifier = Modifier.padding(start = 8.dp))
-            }
+        }
+        // Also when permanently denied: Android reports closing the dialog the same way, and then asking again works
+        TextButton(onClick = onUseMyLocation) {
+            Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.location_use_mine), modifier = Modifier.padding(start = 8.dp))
         }
         Text(
             stringResource(R.string.location_pick_hint),
@@ -367,16 +369,6 @@ private fun BagSort.labelRes(): Int = when (this) {
     BagSort.PICKUP_TIME -> R.string.discover_sort_pickup_time
 }
 
-@Composable
-internal fun OfflineNote(modifier: Modifier = Modifier) {
-    Text(
-        stringResource(R.string.discover_offline),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
-        modifier = modifier,
-    )
-}
-
 private fun LazyListScope.bagItems(state: DiscoverUiState, onRetry: () -> Unit, onBagClick: (String) -> Unit) {
     val messageModifier = Modifier.fillMaxWidth().padding(vertical = 48.dp)
     when {
@@ -418,7 +410,7 @@ internal fun BagCard(bag: BagListItem, onClick: () -> Unit, modifier: Modifier =
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                BagPhoto(bag.photo)
+                BagPhoto(bag.photo, Modifier.size(88.dp))
                 DiscountBadge(bag.discountPercent, Modifier.align(Alignment.TopStart).padding(4.dp))
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -449,18 +441,6 @@ internal fun BagCard(bag: BagListItem, onClick: () -> Unit, modifier: Modifier =
                 )
                 Text(bag.price, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             }
-        }
-    }
-}
-
-@Composable
-private fun BagPhoto(photo: ImageBitmap?) {
-    val photoModifier = Modifier.size(88.dp).clip(RoundedCornerShape(12.dp))
-    if (photo != null) {
-        Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = photoModifier)
-    } else {
-        Box(photoModifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

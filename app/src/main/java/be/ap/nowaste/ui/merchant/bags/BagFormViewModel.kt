@@ -14,6 +14,7 @@ import be.ap.nowaste.R
 import be.ap.nowaste.data.bag.BagInput
 import be.ap.nowaste.data.bag.BagRepository
 import be.ap.nowaste.data.bag.BelowReservedException
+import be.ap.nowaste.data.bag.PickupWindowLockedException
 import be.ap.nowaste.data.bag.decodeBagPhoto
 import be.ap.nowaste.data.bag.encodeBagPhoto
 import be.ap.nowaste.data.bag.loadPhoto
@@ -22,11 +23,13 @@ import be.ap.nowaste.data.bag.parsePrice
 import be.ap.nowaste.data.isOnline
 import be.ap.nowaste.data.store.StoreRepository
 import be.ap.nowaste.ui.navigation.BagForm
+import be.ap.nowaste.ui.toMessageRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,6 +41,7 @@ import java.time.LocalTime
 private const val PREVIEW_SIZE_PX = 600
 private const val SAVE_TIMEOUT_MS = 15_000L
 const val MAX_BAG_QUANTITY = 99
+private const val DRAFT = "draft"
 
 data class BagFormUiState(
     val isEdit: Boolean = false,
@@ -68,7 +72,7 @@ data class BagFormUiState(
     val isSaved: Boolean = false,
 )
 
-class BagFormViewModel(application: Application, savedStateHandle: SavedStateHandle) : AndroidViewModel(application) {
+class BagFormViewModel(application: Application, private val savedStateHandle: SavedStateHandle) : AndroidViewModel(application) {
 
     private val bagId: String? = savedStateHandle.toRoute<BagForm>().bagId
     private val bagRepository = BagRepository()
@@ -80,7 +84,29 @@ class BagFormViewModel(application: Application, savedStateHandle: SavedStateHan
     val uiState: StateFlow<BagFormUiState> = _uiState.asStateFlow()
 
     init {
-        if (bagId != null) loadBag(bagId)
+        if (bagId != null) loadBag(bagId) else _uiState.update { it.withDraft() }
+        // The camera app can push NoWaste out of memory: keep what was typed (the photo is too big for this)
+        viewModelScope.launch {
+            uiState.filter { !it.isLoading && it.loadError == null }.collect {
+                savedStateHandle[DRAFT] = arrayOf(
+                    it.title, it.description, it.price, it.originalValue, it.quantity, it.pickupStart?.toString(), it.pickupEnd?.toString(),
+                )
+            }
+        }
+    }
+
+    /** The texts and times from before Android stopped the app, if there are any. */
+    private fun BagFormUiState.withDraft(): BagFormUiState {
+        val draft = savedStateHandle.get<Array<String?>>(DRAFT) ?: return this
+        return copy(
+            title = draft[0].orEmpty(),
+            description = draft[1].orEmpty(),
+            price = draft[2].orEmpty(),
+            originalValue = draft[3].orEmpty(),
+            quantity = draft[4].orEmpty(),
+            pickupStart = draft[5]?.toInt(),
+            pickupEnd = draft[6]?.toInt(),
+        )
     }
 
     fun retryLoad() {
@@ -109,12 +135,12 @@ class BagFormViewModel(application: Application, savedStateHandle: SavedStateHan
                         pickupEnd = minutesOfDay(bag.pickupEnd),
                         photo = preview,
                         photoBase64 = bag.photoBase64,
-                    )
+                    ).withDraft()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, loadError = R.string.error_no_internet) }
+                _uiState.update { it.copy(isLoading = false, loadError = e.toMessageRes()) }
             }
         }
     }
@@ -133,9 +159,9 @@ class BagFormViewModel(application: Application, savedStateHandle: SavedStateHan
     fun onQuantityChange(value: String) =
         _uiState.update { it.copy(quantity = value.filter { c -> c.isDigit() }.take(2), quantityError = null, errorMessage = null) }
 
-    fun onPickupStartChange(minutes: Int) = _uiState.update { it.copy(pickupStart = minutes, pickupError = null) }
+    fun onPickupStartChange(minutes: Int) = _uiState.update { it.copy(pickupStart = minutes, pickupError = null, errorMessage = null) }
 
-    fun onPickupEndChange(minutes: Int) = _uiState.update { it.copy(pickupEnd = minutes, pickupError = null) }
+    fun onPickupEndChange(minutes: Int) = _uiState.update { it.copy(pickupEnd = minutes, pickupError = null, errorMessage = null) }
 
     /** H4: photo from the camera (TakePicturePreview). */
     fun onPhotoTaken(photo: Bitmap?) {
@@ -150,7 +176,7 @@ class BagFormViewModel(application: Application, savedStateHandle: SavedStateHan
     fun onNoCamera() = _uiState.update { it.copy(photoError = R.string.bag_error_no_camera) }
 
     private fun processPhoto(load: () -> Bitmap?) {
-        _uiState.update { it.copy(isProcessingPhoto = true, photoError = null) }
+        _uiState.update { it.copy(isProcessingPhoto = true, photoError = null, errorMessage = null) }
         viewModelScope.launch {
             try {
                 // Scale, compress and encode off the main thread; the preview shows exactly what customers will see
@@ -189,14 +215,18 @@ class BagFormViewModel(application: Application, savedStateHandle: SavedStateHan
                 when (withTimeoutOrNull(SAVE_TIMEOUT_MS) { write(input) }) {
                     SaveResult.SAVED -> null
                     SaveResult.NO_STORE -> R.string.bags_no_store
-                    // Firestore keeps the write and finishes it when the connection is back
-                    null -> R.string.error_slow_connection
+                    // A transaction is not kept for later, but it may have reached the server just before the timeout
+                    null -> R.string.bag_error_save_slow
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // The transaction may hand the exception back wrapped
-                if (e is BelowReservedException || e.cause is BelowReservedException) R.string.bag_error_below_reserved else R.string.error_unknown
+                when {
+                    e is BelowReservedException || e.cause is BelowReservedException -> R.string.bag_error_below_reserved
+                    e is PickupWindowLockedException || e.cause is PickupWindowLockedException -> R.string.bag_error_pickup_locked
+                    else -> e.toMessageRes()
+                }
             }
             _uiState.update {
                 if (error == null) it.copy(isSaving = false, isSaved = true) else it.copy(isSaving = false, errorMessage = error)
@@ -244,6 +274,8 @@ class BagFormViewModel(application: Application, savedStateHandle: SavedStateHan
                 quantityError = errors.quantity,
                 pickupError = errors.pickup,
                 photoError = errors.photo,
+                // Next to the button: the field with the error may be off screen
+                errorMessage = if (errors.hasAny) R.string.form_check_fields else null,
             )
         }
         if (errors.hasAny) return null

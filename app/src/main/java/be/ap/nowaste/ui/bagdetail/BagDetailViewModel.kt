@@ -15,13 +15,14 @@ import be.ap.nowaste.data.bag.decodeBagPhoto
 import be.ap.nowaste.data.favorite.FavoriteRepository
 import be.ap.nowaste.data.isOnline
 import be.ap.nowaste.data.local.AppDatabase
+import be.ap.nowaste.data.location.Coordinates
 import be.ap.nowaste.data.reminder.reminderTime
 import be.ap.nowaste.data.reservation.NotEnoughBagsException
 import be.ap.nowaste.data.reservation.ReservationRepository
 import be.ap.nowaste.data.store.StoreRepository
-import be.ap.nowaste.ui.map.Coordinates
+import be.ap.nowaste.ui.minuteClock
 import be.ap.nowaste.ui.navigation.BagDetail
-import com.google.firebase.firestore.FirebaseFirestoreException
+import be.ap.nowaste.ui.toMessageRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,6 +61,7 @@ data class BagDetailItem(
     val discountPercent: Int,
     /** Unformatted, to know if there is still time for a reminder. */
     val pickupStartMillis: Long,
+    val pickupEndMillis: Long,
 )
 
 data class BagDetailUiState(
@@ -114,17 +117,14 @@ class BagDetailViewModel(application: Application, savedStateHandle: SavedStateH
         _uiState.update { it.copy(isLoading = it.bag == null, loadError = null) }
         bagJob?.cancel()
         bagJob = viewModelScope.launch {
-            bagRepository.bag(bagId)
-                .catch { e ->
-                    val offline = e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE
-                    _uiState.update { it.copy(isLoading = false, loadError = if (offline) R.string.error_no_internet else R.string.error_unknown) }
-                }
-                .collect { bag ->
+            combine(bagRepository.bag(bagId), minuteClock(), ::Pair)
+                .catch { e -> _uiState.update { it.copy(isLoading = false, loadError = e.toMessageRes()) } }
+                .collect { (bag, now) ->
                     if (bag == null) {
                         _uiState.update { it.copy(isLoading = false, bag = null, loadError = R.string.bag_detail_not_found) }
                         return@collect
                     }
-                    val item = bag.toDetailItem()
+                    val item = bag.toDetailItem(now)
                     _uiState.update {
                         it.copy(isLoading = false, loadError = null, bag = item, quantity = it.quantity.coerceIn(1, maxOf(1, bag.quantityLeft)))
                     }
@@ -169,17 +169,18 @@ class BagDetailViewModel(application: Application, savedStateHandle: SavedStateH
         if (storeId == loadedStoreId) return
         loadedStoreId = storeId
         viewModelScope.launch {
-            val address = try {
-                storeRepository.getStore(storeId)?.address?.ifBlank { null }
+            val store = try {
+                storeRepository.getStore(storeId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 loadedStoreId = null
                 null
             }
+            val address = store?.address?.ifBlank { null }
             _uiState.update { it.copy(address = address) }
-            // K12: a favorite saved before the address was known gets it now
-            if (address != null) favoriteRepository.fillMissingAddress(storeId, address)
+            // K12: a favorite follows its store when the merchant moves or renames it
+            if (address != null) favoriteRepository.update(storeId, store.name, address)
         }
     }
 
@@ -196,6 +197,11 @@ class BagDetailViewModel(application: Application, savedStateHandle: SavedStateH
     fun reserve() {
         val state = _uiState.value
         if (state.isReserving || state.pickupCode != null || state.bag?.isAvailable != true) return
+        // The window can end between two ticks of the clock
+        if (state.bag.pickupEndMillis <= System.currentTimeMillis()) {
+            _uiState.update { it.copy(errorMessage = R.string.bag_detail_unavailable) }
+            return
+        }
         if (!getApplication<Application>().isOnline()) {
             _uiState.update { it.copy(errorMessage = R.string.error_no_internet) }
             return
@@ -221,17 +227,14 @@ class BagDetailViewModel(application: Application, savedStateHandle: SavedStateH
                 throw e
             } catch (e: Exception) {
                 // The transaction may hand the exception back wrapped
-                val error = when {
-                    e is NotEnoughBagsException || e.cause is NotEnoughBagsException -> R.string.reserve_error_not_enough
-                    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE -> R.string.error_no_internet
-                    else -> R.string.error_unknown
-                }
+                val isNotEnough = e is NotEnoughBagsException || e.cause is NotEnoughBagsException
+                val error = if (isNotEnough) R.string.reserve_error_not_enough else e.toMessageRes()
                 _uiState.update { it.copy(isReserving = false, errorMessage = error) }
             }
         }
     }
 
-    private fun Bag.toDetailItem() = BagDetailItem(
+    private fun Bag.toDetailItem(now: Long) = BagDetailItem(
         storeName = storeName,
         title = title,
         description = description,
@@ -241,8 +244,9 @@ class BagDetailViewModel(application: Application, savedStateHandle: SavedStateH
         pickupEnd = timeFormat.format(Instant.ofEpochMilli(pickupEnd)),
         quantityLeft = quantityLeft,
         storeLocation = Coordinates(latitude, longitude),
-        isAvailable = isAvailable(System.currentTimeMillis()),
+        isAvailable = isAvailable(now),
         discountPercent = discountPercent,
         pickupStartMillis = pickupStart,
+        pickupEndMillis = pickupEnd,
     )
 }

@@ -40,6 +40,7 @@ data class Reservation(
     val createdAt: Long,
     /** Price per bag, copied from the bag when reserving. Older reservations without it count as 0. */
     val price: Double = 0.0,
+    val pickupEnd: Long = 0,
 )
 
 /** Merchant stats: bags sold (not cancelled), bags collected and the revenue of the collected bags. */
@@ -58,11 +59,13 @@ fun startOfWeek(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
         .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         .atStartOfDay(zone).toInstant().toEpochMilli()
 
-/** Reserved bags per bag id (H5). Cancelled reservations gave their bags back, so they do not count. */
-fun reservedQuantityByBag(reservations: List<Reservation>): Map<String, Int> =
-    reservations.filter { it.status != ReservationStatus.CANCELLED }
-        .groupBy { it.bagId }
-        .mapValues { (_, list) -> list.sumOf { it.quantity } }
+/**
+ * How many of one bag are reserved (H5). Cancelled reservations gave their bags back, so they do not count.
+ * [since] is the start of the day the bag is offered: the merchant may offer the same bag again on another day.
+ */
+fun reservedQuantity(reservations: List<Reservation>, bagId: String, since: Long): Int =
+    reservations.filter { it.bagId == bagId && it.status != ReservationStatus.CANCELLED && it.pickupEnd >= since }
+        .sumOf { it.quantity }
 
 /** K11: a customer may cancel until the pickup window starts, and only a reservation that is still open. */
 fun canCancel(status: ReservationStatus?, pickupStart: Long, now: Long): Boolean =

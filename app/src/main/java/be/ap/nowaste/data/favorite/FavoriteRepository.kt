@@ -14,7 +14,8 @@ class FavoriteRepository(private val dao: FavoriteStoreDao) {
     suspend fun add(storeId: String, name: String, address: String) =
         dao.add(FavoriteStore(storeId, name, address, System.currentTimeMillis()))
 
-    suspend fun fillMissingAddress(storeId: String, address: String) = dao.fillMissingAddress(storeId, address)
+    /** The merchant may have moved or renamed the store since it became a favorite. */
+    suspend fun update(storeId: String, name: String, address: String) = dao.update(storeId, name, address)
 
     suspend fun remove(storeId: String) = dao.delete(storeId)
 }

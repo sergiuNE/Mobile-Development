@@ -1,5 +1,6 @@
 package be.ap.nowaste.data.geocoding
 
+import be.ap.nowaste.data.APP_USER_AGENT
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,8 +43,6 @@ data class NominatimAddress(
 )
 
 object NominatimClient {
-    // Nominatim usage policy: identify the app, never pretend to be a browser
-    const val USER_AGENT = "NoWaste/1.0 (be.ap.nowaste; student project; +https://github.com/sergiuNE/Mobile-Development)"
     private const val BASE_URL = "https://nominatim.openstreetmap.org/"
     private const val MIN_INTERVAL_MS = 1_000L
     private val json = Json { ignoreUnknownKeys = true }
@@ -51,7 +50,7 @@ object NominatimClient {
     val api: NominatimApi by lazy {
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
-                chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+                chain.proceed(chain.request().newBuilder().header("User-Agent", APP_USER_AGENT).build())
             }
             .build()
         Retrofit.Builder()

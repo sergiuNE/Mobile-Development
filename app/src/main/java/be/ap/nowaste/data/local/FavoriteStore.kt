@@ -30,8 +30,9 @@ interface FavoriteStoreDao {
     @Upsert
     suspend fun add(favorite: FavoriteStore)
 
-    @Query("UPDATE favorite_store SET address = :address WHERE storeId = :storeId AND address = ''")
-    suspend fun fillMissingAddress(storeId: String, address: String)
+    /** Does nothing when the store is not a favorite. */
+    @Query("UPDATE favorite_store SET name = :name, address = :address WHERE storeId = :storeId")
+    suspend fun update(storeId: String, name: String, address: String)
 
     @Query("DELETE FROM favorite_store WHERE storeId = :storeId")
     suspend fun delete(storeId: String)

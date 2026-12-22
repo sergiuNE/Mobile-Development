@@ -1,7 +1,9 @@
 package be.ap.nowaste.data.reminder
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PickupRemindersTest {
@@ -20,5 +22,12 @@ class PickupRemindersTest {
         assertNull(reminderTime(pickupStart, now = pickupStart - 35 * minute))
         assertNull(reminderTime(pickupStart, now = pickupStart - 10 * minute))
         assertNull(reminderTime(pickupStart, now = pickupStart + minute))
+    }
+
+    @Test
+    fun missedReminderIsDueUntilThePickupStarts() {
+        assertFalse(isReminderDue(pickupStart, now = pickupStart - 60 * minute))
+        assertTrue(isReminderDue(pickupStart, now = pickupStart - 10 * minute))
+        assertFalse(isReminderDue(pickupStart, now = pickupStart))
     }
 }

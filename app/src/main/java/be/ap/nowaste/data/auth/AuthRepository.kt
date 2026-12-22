@@ -1,6 +1,9 @@
 package be.ap.nowaste.data.auth
 
+import be.ap.nowaste.data.isNoInternet
+import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -8,9 +11,9 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.firestore
 import com.google.firebase.Firebase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -77,6 +80,15 @@ class AuthRepository(
 
     private suspend fun fetchRole(uid: String): UserRole {
         val snapshot = users.document(uid).get().await()
+        // Registration stopped halfway: remove the account without a profile, so the email can be used to sign up again.
+        // Only when the server says so: a missing profile in the local cache proves nothing.
+        if (!snapshot.exists() && !snapshot.metadata.isFromCache) {
+            try {
+                auth.currentUser?.delete()?.await()
+            } catch (e: FirebaseException) {
+                // Firebase only allows this shortly after a login: then the next login removes it
+            }
+        }
         return UserRole.fromValue(snapshot.getString("role")) ?: run {
             // Sign out, otherwise the app would get stuck on this account at every launch
             auth.signOut()
@@ -88,6 +100,8 @@ class AuthRepository(
         withTimeoutOrNull(NETWORK_TIMEOUT_MS) { block() } ?: throw AuthException(AuthError.NO_INTERNET)
     } catch (e: AuthException) {
         throw e
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         throw AuthException(e.toAuthError(), e)
     }
@@ -95,12 +109,12 @@ class AuthRepository(
     private fun Exception.toAuthError(): AuthError = when (this) {
         // WeakPassword extends InvalidCredentials, so it has to come first
         is FirebaseAuthWeakPasswordException -> AuthError.WEAK_PASSWORD
-        is FirebaseAuthInvalidCredentialsException, is FirebaseAuthInvalidUserException ->
-            AuthError.INVALID_CREDENTIALS
+        is FirebaseAuthInvalidCredentialsException ->
+            if (errorCode == "ERROR_INVALID_EMAIL") AuthError.INVALID_EMAIL else AuthError.INVALID_CREDENTIALS
+        is FirebaseAuthInvalidUserException -> AuthError.INVALID_CREDENTIALS
+        is FirebaseTooManyRequestsException -> AuthError.TOO_MANY_REQUESTS
         is FirebaseAuthUserCollisionException -> AuthError.EMAIL_IN_USE
         is FirebaseNetworkException -> AuthError.NO_INTERNET
-        is FirebaseFirestoreException ->
-            if (code == FirebaseFirestoreException.Code.UNAVAILABLE) AuthError.NO_INTERNET else AuthError.UNKNOWN
-        else -> AuthError.UNKNOWN
+        else -> if (isNoInternet()) AuthError.NO_INTERNET else AuthError.UNKNOWN
     }
 }

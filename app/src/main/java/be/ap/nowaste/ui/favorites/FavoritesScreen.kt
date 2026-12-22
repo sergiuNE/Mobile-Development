@@ -30,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import be.ap.nowaste.R
 import be.ap.nowaste.ui.EmptyState
 import be.ap.nowaste.ui.discover.DiscoverViewModel
+import be.ap.nowaste.ui.discover.LocationStep
 import be.ap.nowaste.ui.discover.StoreBagsSheet
 
 /** K12: the favorite stores of this device, read from Room only. */
@@ -53,7 +54,7 @@ fun FavoritesScreen(
                 onBagClick(bagId)
             },
             onDismiss = viewModel::onCloseStore,
-            isLoading = discoverState.isLoadingBags,
+            isLoading = discoverState.isLoadingBags && (discoverState.location != null || discoverState.step == LocationStep.LOCATING),
             emptyMessage = when {
                 discoverState.location == null -> R.string.favorites_store_no_location
                 else -> discoverState.bagsError ?: R.string.store_bags_empty

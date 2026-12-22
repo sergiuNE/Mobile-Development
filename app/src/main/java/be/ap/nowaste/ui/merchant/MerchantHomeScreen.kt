@@ -49,6 +49,8 @@ fun MerchantHomeScreen(onProfile: () -> Unit) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
+    // By route: a second tap during the fade must not close "My bags" too
+    val closeForm: () -> Unit = { navController.popBackStack<BagForm>(inclusive = true) }
     val isBagForm = destination?.hasRoute(BagForm::class) == true
     val title = if (destination?.hasRoute(MyStore::class) == true) R.string.store_my_store else R.string.bags_my_bags
 
@@ -68,7 +70,7 @@ fun MerchantHomeScreen(onProfile: () -> Unit) {
                 title = { Text(stringResource(title)) },
                 navigationIcon = {
                     if (isBagForm) {
-                        IconButton(onClick = { navController.popBackStack() }) {
+                        IconButton(onClick = closeForm) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     }
@@ -86,13 +88,13 @@ fun MerchantHomeScreen(onProfile: () -> Unit) {
         ) {
             composable<MyBags> {
                 MyBagsScreen(
-                    onNewBag = { navController.navigate(BagForm()) },
-                    onEditBag = { navController.navigate(BagForm(it)) },
+                    onNewBag = { navController.navigate(BagForm()) { launchSingleTop = true } },
+                    onEditBag = { navController.navigate(BagForm(it)) { launchSingleTop = true } },
                     onSetUpStore = { navController.openTab(MyStore) },
                 )
             }
             composable<MyStore> { MyStoreScreen() }
-            composable<BagForm> { BagFormScreen(onDone = { navController.popBackStack() }) }
+            composable<BagForm> { BagFormScreen(onDone = closeForm) }
         }
     }
 }

@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import be.ap.nowaste.R
+import be.ap.nowaste.data.isNoInternet
 import be.ap.nowaste.data.isOnline
 import be.ap.nowaste.data.local.AppDatabase
 import be.ap.nowaste.data.local.CachedReservation
@@ -16,17 +17,16 @@ import be.ap.nowaste.data.reservation.canCancel
 import be.ap.nowaste.data.reservation.isActive
 import be.ap.nowaste.data.reservation.moneySaved
 import be.ap.nowaste.data.reservation.splitActiveAndPast
-import com.google.firebase.firestore.FirebaseFirestoreException
+import be.ap.nowaste.ui.minuteClock
+import be.ap.nowaste.ui.toMessageRes
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -37,7 +37,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Currency
 
 private const val CANCEL_TIMEOUT_MS = 15_000L
-private const val CLOCK_TICK_MS = 60_000L
 
 /** One reservation as shown on a card: texts are formatted already. */
 data class OrderItem(
@@ -70,7 +69,11 @@ data class OrdersUiState(
     @StringRes val errorMessage: Int? = null,
     /** The sync with Firestore failed (offline): the list is still shown, from Room. */
     @StringRes val syncNotice: Int? = null,
-)
+    /** False until Firestore answered once: an empty Room does not mean "no orders" before that. */
+    val isSynced: Boolean = false,
+) {
+    val isEmpty: Boolean get() = active.isEmpty() && past.isEmpty()
+}
 
 class OrdersViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -80,7 +83,7 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(OrdersUiState())
     val uiState: StateFlow<OrdersUiState> = _uiState.asStateFlow()
 
-    private val dateFormat = DateTimeFormatter.ofPattern("EEE d MMM").withZone(ZoneId.systemDefault())
+    private val dateFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH).withZone(ZoneId.systemDefault())
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
     private val priceFormat = NumberFormat.getCurrencyInstance().apply { currency = Currency.getInstance("EUR") }
 
@@ -101,19 +104,31 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
     /** K10: Firestore -> Room. The screen does not read this directly. */
     private fun sync() {
         viewModelScope.launch {
-            repository.syncCustomerReservations(cache)
+            // The clock checks the connection again when it drops a moment after the last snapshot
+            combine(repository.syncCustomerReservations(cache), minuteClock()) { isFromCache, _ -> isFromCache }
                 .catch { e ->
-                    val offline = e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE
-                    _uiState.update { it.copy(syncNotice = if (offline) R.string.orders_offline else R.string.error_unknown) }
+                    _uiState.update { it.copy(isSynced = true, syncNotice = if (e.isNoInternet()) R.string.orders_offline else R.string.error_unknown) }
                 }
-                .collect { isFromCache -> _uiState.update { it.copy(syncNotice = if (isFromCache) R.string.orders_offline else null) } }
+                .collect { isFromCache ->
+                    // At the start the cache comes first, also with internet: no notice for that
+                    val isOnline = getApplication<Application>().isOnline()
+                    val isOffline = isFromCache && !isOnline
+                    _uiState.update {
+                        it.copy(
+                            isSynced = true,
+                            syncNotice = if (isOffline) R.string.orders_offline else null,
+                            // "No internet" from a failed cancel is no longer true once the connection is back
+                            errorMessage = it.errorMessage.takeIf { error -> !isOnline || error != R.string.error_no_internet },
+                        )
+                    }
+                }
         }
     }
 
     /** K10: Room -> screen. Offline this still works. The clock moves cards to Past and hides cancel when the time comes. */
     private fun observeOrders() {
         viewModelScope.launch {
-            combine(repository.customerOrders(cache), clock()) { orders, now -> orders to now }.collect { (orders, now) ->
+            combine(repository.customerOrders(cache), minuteClock()) { orders, now -> orders to now }.collect { (orders, now) ->
                 val (active, past) = splitActiveAndPast(orders, now)
                 val saved = moneySaved(orders)
                 _uiState.update {
@@ -151,20 +166,10 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
                 throw e
             } catch (e: Exception) {
                 // The transaction may hand the exception back wrapped
-                val error = when {
-                    e is CannotCancelException || e.cause is CannotCancelException -> R.string.orders_cancel_not_possible
-                    e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.UNAVAILABLE -> R.string.error_no_internet
-                    else -> R.string.error_unknown
-                }
+                val isNotPossible = e is CannotCancelException || e.cause is CannotCancelException
+                val error = if (isNotPossible) R.string.orders_cancel_not_possible else e.toMessageRes()
                 _uiState.update { it.copy(cancellingId = null, errorMessage = error) }
             }
-        }
-    }
-
-    private fun clock(): Flow<Long> = flow {
-        while (true) {
-            emit(System.currentTimeMillis())
-            delay(CLOCK_TICK_MS)
         }
     }
 

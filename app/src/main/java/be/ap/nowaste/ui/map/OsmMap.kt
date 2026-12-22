@@ -16,18 +16,18 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import be.ap.nowaste.R
-import be.ap.nowaste.data.geocoding.NominatimClient
+import be.ap.nowaste.data.APP_USER_AGENT
+import be.ap.nowaste.data.location.Coordinates
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import java.io.File
-
-data class Coordinates(val latitude: Double, val longitude: Double)
 
 // AP Hogeschool, Antwerpen: start position when there is no pin yet
 private val DEFAULT_CENTER = GeoPoint(51.2172, 4.4127)
@@ -35,7 +35,7 @@ private const val DEFAULT_ZOOM = 13.0
 private const val PIN_ZOOM = 17.0
 
 /**
- * OSMDroid map with one pin. Tap the map to place the pin, or drag it.
+ * OSMDroid map with one pin. Tap the map to place the pin, or hold the pin and drag it.
  * [onPinPlaced] is only called when the pin is placed or released, never during a drag.
  */
 @Composable
@@ -43,6 +43,7 @@ fun PinPickerMap(
     pin: Coordinates?,
     onPinPlaced: (Coordinates) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val currentOnPinPlaced by rememberUpdatedState(onPinPlaced)
     val mapView = rememberMapViewWithLifecycle()
@@ -66,6 +67,7 @@ fun PinPickerMap(
         },
         modifier = modifier,
         update = { map ->
+            marker.isDraggable = enabled
             if (pin == null) {
                 map.overlays.remove(marker)
             } else if (!marker.isBeingDragged) {
@@ -121,6 +123,8 @@ fun rememberMapViewWithLifecycle(): MapView {
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.SHOW_AND_FADEOUT)
             isTilesScaledToDpi = true
+            // "© OpenStreetMap contributors": required by the licence of the map
+            overlays.add(CopyrightOverlay(context))
             // The map sits in a scrolling screen: let the map handle its own drags
             setOnTouchListener { view, event ->
                 if (event.action == MotionEvent.ACTION_DOWN) view.parent?.requestDisallowInterceptTouchEvent(true)
@@ -150,7 +154,7 @@ fun rememberMapViewWithLifecycle(): MapView {
 private fun configureOsmdroid(context: Context) {
     Configuration.getInstance().apply {
         // OSM tile usage policy: identify the app
-        userAgentValue = NominatimClient.USER_AGENT
+        userAgentValue = APP_USER_AGENT
         val base = File(context.cacheDir, "osmdroid")
         osmdroidBasePath = base
         osmdroidTileCache = File(base, "tiles")

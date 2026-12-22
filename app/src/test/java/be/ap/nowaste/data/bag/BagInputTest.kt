@@ -1,7 +1,9 @@
 package be.ap.nowaste.data.bag
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
@@ -22,6 +24,10 @@ class BagInputTest {
         assertNull(parsePrice("0"))
         assertNull(parsePrice("-2"))
         assertNull(parsePrice("abc"))
+        // Rounds to 0.00
+        assertNull(parsePrice("0.001"))
+        assertNull(parsePrice("1e99"))
+        assertNull(parsePrice("10000"))
     }
 
     @Test
@@ -42,10 +48,31 @@ class BagInputTest {
     @Test
     fun reservedBagsStayReservedAfterEdit() {
         // 5 bags, 2 reserved: raise to 8 gives 6 left, lower to 3 gives 1 left
-        assertEquals(6, quantityLeftAfterEdit(oldTotal = 5, oldLeft = 3, newTotal = 8))
-        assertEquals(1, quantityLeftAfterEdit(oldTotal = 5, oldLeft = 3, newTotal = 3))
-        assertEquals(0, quantityLeftAfterEdit(oldTotal = 5, oldLeft = 3, newTotal = 2))
-        assertNull(quantityLeftAfterEdit(oldTotal = 5, oldLeft = 3, newTotal = 1))
+        assertEquals(6, quantityLeftAfterEdit(reserved = 2, newTotal = 8))
+        assertEquals(1, quantityLeftAfterEdit(reserved = 2, newTotal = 3))
+        assertEquals(0, quantityLeftAfterEdit(reserved = 2, newTotal = 2))
+        assertNull(quantityLeftAfterEdit(reserved = 2, newTotal = 1))
+    }
+
+    @Test
+    fun bagOfAnEarlierDayStartsAgainWithoutReservations() {
+        assertEquals(2, reservedToday(total = 5, left = 3, pickupEnd = 100, startOfToday = 50))
+        assertEquals(0, reservedToday(total = 5, left = 3, pickupEnd = 100, startOfToday = 200))
+    }
+
+    @Test
+    fun cancelledBagsComeBackButNeverAboveTheTotal() {
+        assertEquals(5, quantityLeftAfterCancel(total = 5, left = 3, cancelled = 2))
+        // The merchant lowered the total in the meantime
+        assertEquals(3, quantityLeftAfterCancel(total = 3, left = 2, cancelled = 2))
+    }
+
+    @Test
+    fun pickupWindowIsLockedWhileReservationsAreOpen() {
+        assertTrue(isPickupWindowLocked(reserved = 1, pickupEnd = 100, now = 50))
+        assertFalse(isPickupWindowLocked(reserved = 0, pickupEnd = 100, now = 50))
+        // Offering yesterday's bag again today
+        assertFalse(isPickupWindowLocked(reserved = 1, pickupEnd = 100, now = 100))
     }
 
     @Test

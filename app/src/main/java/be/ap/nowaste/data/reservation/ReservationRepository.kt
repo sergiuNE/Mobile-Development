@@ -1,8 +1,11 @@
 package be.ap.nowaste.data.reservation
 
+import be.ap.nowaste.data.bag.quantityLeftAfterCancel
 import be.ap.nowaste.data.bag.toBag
+import be.ap.nowaste.data.isPermissionDenied
 import be.ap.nowaste.data.local.CachedReservation
 import be.ap.nowaste.data.local.CachedReservationDao
+import be.ap.nowaste.data.retryOnce
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -45,31 +48,39 @@ class ReservationRepository(
         val bagDocument = bags.document(bagId)
         val reservationDocument = reservations.document()
         val pickupCode = newPickupCode()
-        firestore.runTransaction { transaction ->
-            val bag = transaction.get(bagDocument).toBag()
-            if (bag == null || !bag.canReserve(quantity, System.currentTimeMillis())) throw NotEnoughBagsException()
-            transaction.update(bagDocument, "quantityLeft", bag.quantityLeft - quantity)
-            transaction.set(
-                reservationDocument,
-                mapOf(
-                    "bagId" to bagId,
-                    "storeId" to bag.storeId,
-                    "customerId" to customerId,
-                    "quantity" to quantity,
-                    "pickupCode" to pickupCode,
-                    "status" to ReservationStatus.RESERVED.value,
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    // Extra fields, copied like storeName in bags: Orders (K10) needs them without reading the bag
-                    "bagTitle" to bag.title,
-                    "storeName" to bag.storeName,
-                    "pickupStart" to Timestamp(Date(bag.pickupStart)),
-                    "pickupEnd" to Timestamp(Date(bag.pickupEnd)),
-                    // Per bag, for the money saved on Orders
-                    "price" to bag.price,
-                    "originalValue" to bag.originalValue,
-                ),
-            )
-        }.await()
+        // Two customers at the same moment: the rules compare with the newest stock, so they can refuse the slower one.
+        // The second try reads the stock again, and then succeeds or finds that there are not enough bags left.
+        retryOnce(shouldRetry = { it.isPermissionDenied() }) {
+            firestore.runTransaction { transaction ->
+                val bag = transaction.get(bagDocument).toBag()
+                if (bag == null || !bag.canReserve(quantity, System.currentTimeMillis())) throw NotEnoughBagsException()
+                // lastReservationId: the security rules use it to check that the stock only changes together with a reservation
+                transaction.update(
+                    bagDocument,
+                    mapOf("quantityLeft" to bag.quantityLeft - quantity, "lastReservationId" to reservationDocument.id),
+                )
+                transaction.set(
+                    reservationDocument,
+                    mapOf(
+                        "bagId" to bagId,
+                        "storeId" to bag.storeId,
+                        "customerId" to customerId,
+                        "quantity" to quantity,
+                        "pickupCode" to pickupCode,
+                        "status" to ReservationStatus.RESERVED.value,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        // Extra fields, copied like storeName in bags: Orders (K10) needs them without reading the bag
+                        "bagTitle" to bag.title,
+                        "storeName" to bag.storeName,
+                        "pickupStart" to Timestamp(Date(bag.pickupStart)),
+                        "pickupEnd" to Timestamp(Date(bag.pickupEnd)),
+                        // Per bag, for the money saved on Orders
+                        "price" to bag.price,
+                        "originalValue" to bag.originalValue,
+                    ),
+                )
+            }.await()
+        }
         return pickupCode
     }
 
@@ -115,7 +126,10 @@ class ReservationRepository(
                 val total = bag.getLong("quantityTotal")?.toInt() ?: 0
                 val left = bag.getLong("quantityLeft")?.toInt() ?: 0
                 val quantity = reservation.getLong("quantity")?.toInt() ?: 0
-                transaction.update(bagDocument, "quantityLeft", minOf(left + quantity, total))
+                transaction.update(
+                    bagDocument,
+                    mapOf("quantityLeft" to quantityLeftAfterCancel(total, left, quantity), "lastReservationId" to reservationId),
+                )
             }
         }.await()
         // The sync does this too, but now the screen changes at once
@@ -173,6 +187,7 @@ class ReservationRepository(
             status = status,
             createdAt = getTimestamp("createdAt")?.toDate()?.time ?: 0,
             price = getDouble("price") ?: 0.0,
+            pickupEnd = getTimestamp("pickupEnd")?.toDate()?.time ?: 0,
         )
     }
 }
